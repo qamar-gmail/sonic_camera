@@ -54,6 +54,7 @@ def main():
 
     cap = cv2.VideoCapture(int(args.camera) if (args.camera and args.camera.isdigit()) else args.camera) if args.camera else None
 
+    dsp.detect_cic(rp2040_exec)
     rp2040_exec(f"main.handle_cmd('stream_start 0 {args.gain}')")
     ftdi = Ftdi()
     ftdi.open_from_url(args.url)

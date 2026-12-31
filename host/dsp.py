@@ -22,10 +22,21 @@ def load_mic_coords():
     return np.array([[float(p.attrib[k]) for k in "xyz"] for p in ET.parse(MIC_XML).findall(".//pos")])
 
 
+# CIC decimation of the loaded bitstream in 96 kS/s mode: 32 = original, 16 = CIC + half-band FIR.
+cic_r = 32
+
+
+def detect_cic(run, port=None):
+    """Read it from FPGA register 0x0C; old bitstreams answer 0xDEAD."""
+    global cic_r
+    cic_r = 16 if run("main.handle_cmd('fpga_read 0x0C')", port).get("dec") == 16 else 32
+    return cic_r
+
+
 def droop_gain(freqs, fs=FS):
-    """Inverse of the FPGA's 3rd-order CIC magnitude (decimation F_PDM/fs)."""
+    """Inverse of the FPGA's 3rd-order CIC magnitude (the half-band after it is flat)."""
     f = np.asarray(freqs, float) / F_PDM
-    r = round(F_PDM / fs)
+    r = cic_r * round(FS / fs)
     return np.abs(np.sinc(f) / np.sinc(f * r)) ** 3
 
 
@@ -126,7 +137,7 @@ def synth(coords, source, fs=FS, n=NFFT * 8, c_ms=343.0, band=(2000.0, 44000.0),
 
 
 def save_recording(path, pcm, fs=FS, c_ms=343.0, gain=2, coords=None):
-    np.savez_compressed(path, pcm=pcm, fs=fs, c_ms=c_ms, gain=gain, coords=load_mic_coords() if coords is None else coords)
+    np.savez_compressed(path, pcm=pcm, fs=fs, c_ms=c_ms, gain=gain, coords=load_mic_coords() if coords is None else coords, cic_r=cic_r)
 
 
 def load_recording(path):
@@ -134,6 +145,8 @@ def load_recording(path):
         r = {k: d[k] for k in d.files}
     if r["pcm"].ndim != 2 or r["pcm"].shape[1] != N or len(r["pcm"]) < NFFT:
         raise ValueError(f"{path}: need pcm of shape (>={NFFT}, {N})")
+    global cic_r
+    cic_r = int(r.get("cic_r", 32))  # droop correction must match the bitstream that recorded it
     return r
 
 

@@ -304,6 +304,7 @@ class SonicCamEngine:
                     self._rp("main.load_fpga()")
                     st = self._rp("main.get_status()")
                 self._apply_status(st)
+                dsp.detect_cic(rp2040_exec, self.rp_port)
                 print(
                     f"[init] RP2040/FPGA ready | T={self.temp_c} C, RH={self.rh_pct}%, "
                     f"c={self.c_ms:.2f} m/s, mics={st.get('fpga',{}).get('mics',{}).get('alive_count')}/64"
@@ -1496,3 +1497,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

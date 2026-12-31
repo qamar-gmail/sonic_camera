@@ -154,6 +154,7 @@ def main():
 
     print(f"\n3) Capturing live 64-channel audio (mode={args.mode}, gain_shift={args.gain})...")
     fs = 48000.0 if args.mode == 1 else 96000.0
+    dsp.detect_cic(rp2040_exec, args.port)
     rp2040_exec(f"main.handle_cmd('stream_start {args.mode} {args.gain}')", args.port)
     raw_live, dt_live = capture_ft245_sync(n_bytes=3_000_000, url=args.url, timeout_s=2.5)
     rp2040_exec("main.handle_cmd('stream_stop')", args.port)
