@@ -16,6 +16,8 @@ static void set_floats(JNIEnv *e, jfloatArray a, jsize s, jsize n, const jfloat 
 static uint8_t raw[FRAMES * FRAME_LEN];
 static float heat[GRID_P], stats[6], spec[64];
 
+static float band_lo, band_hi; // 0 = +-800 Hz around the tone
+
 // Plane-ish wave from a point at (tx,ty)*z, plus independent noise per mic
 static void run(float hz, float tx, float ty, float noise) {
     static const struct JNINativeInterface_ fn = {
@@ -36,7 +38,7 @@ static void run(float hz, float tx, float ty, float noise) {
         }
     }
     Arr r = { raw }, h = { heat }, s = { stats }, sp = { spec };
-    Java_com_soniccam_app_SonicCamNative_dspConfigure((JNIEnv *)&env, NULL, hz - 800, hz + 800, z, c);
+    Java_com_soniccam_app_SonicCamNative_dspConfigure((JNIEnv *)&env, NULL, band_lo ? band_lo : hz - 800, band_hi ? band_hi : hz + 800, z, c);
     memset(g_ema_heat, 0, sizeof(g_ema_heat));
     jboolean ok = Java_com_soniccam_app_SonicCamNative_dspProcessBytes((JNIEnv *)&env, NULL,
         (jbyteArray)&r, sizeof(raw), 6.0f, 9.0f, 3.5f, 0.0f, 1.0f,
@@ -54,6 +56,13 @@ int main(void) {
             assert(fabsf(stats[0] - tx[i]) < 0.07f && fabsf(stats[1] - ty[i]) < 0.07f);
             assert(stats[4] > 0.9f); // squelch opens for a real source
         }
+    // 50 % overlap over the whole buffer
+    assert(stats[5] == NFFT + (MAX_BLK - 1) * NHOP);
+    // every in-band bin is used: a tone between sub-band edges of the widest preset is still located
+    band_lo = 22000.0f; band_hi = 44000.0f;
+    run(30000.0f, 0.18f, -0.20f, 200.0f);
+    assert(g_nsub == MAX_SUB && sub_start(0) == g_b0 && sub_start(g_nsub) == g_b0 + g_nbins);
+    assert(fabsf(stats[0] - 0.18f) < 0.07f && fabsf(stats[1] + 0.20f) < 0.07f);
     // CIC droop: 40 kHz gain is about +7.9 dB
     init_fft_tables();
     float db = 20.0f * log10f(g_droop[(int)(40000 * NFFT / FS_HZ)]);

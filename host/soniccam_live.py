@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 from pyftdi.ftdi import Ftdi
 
+import calib
 import dsp
 from soniccam_bringup import FRAME_LEN, load_mic_coords, parse_frames, rp2040_exec
 
@@ -51,6 +52,8 @@ def main():
         return bins, dsp.steering(coords, G, freqs_all[bins], c_ms), (ny, nx)
 
     bins, A, shape = make_band(args.f_lo, args.f_hi)
+    cal_path = Path(__file__).with_name("mic_cal.json")
+    cal = calib.load(cal_path) if cal_path.exists() else None
 
     cap = cv2.VideoCapture(int(args.camera) if (args.camera and args.camera.isdigit()) else args.camera) if args.camera else None
 
@@ -80,6 +83,8 @@ def main():
                 continue
 
             X = dsp.snapshots(pcm, nfft)[:, bins, :] * dsp.droop_gain(freqs_all[bins])[None, :, None]
+            if cal is not None:
+                X = calib.apply(X, freqs_all[bins], cal)
             power = dsp.beamform(dsp.csm(X), A)
             db = 10.0 * np.log10(np.maximum(power, 1e-12))
             peak_db = float(np.max(db))

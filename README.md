@@ -11,7 +11,7 @@ Sixty-four MEMS microphones arranged in a 146 mm Vogel spiral around a coaxial o
 ---
 
 > [!WARNING]
-> **Do not order Rev 1 boards yet.** The layout has known fab problems ([checklist](mfg/main/FAB_CHECKLIST.md)), the LM4H microphone's ultrasonic response is uncharacterized, and the bundled `soniccam.rbf` predates the mic-pair order fix (rebuild in Quartus; the fix has not been simulated or tested on hardware).
+> **Do not order Rev 1 boards yet.** The layout has known fab problems ([checklist](mfg/main/FAB_CHECKLIST.md)), the LM4H microphone's ultrasonic response is uncharacterized, and the bundled `soniccam.rbf` predates the mic-pair order fix (rebuild in Quartus; the fix is simulated but not tested on hardware).
 
 ## Live Hardware Demo
 
@@ -72,8 +72,36 @@ Full step-by-step details, pinout tables, and bring-up commands are in **[docs/A
 ## Software (PC & Android)
 
 - **PC Live Web App (`host/soniccam_web.py`):** Runs `~20 fps` eigen-cleaned **Functional Beamforming** (`DAS / Sharp ν=6 / Laser ν=10`) with dual-stage **Noise Squelch** (clean silent-room video), live 0–48 kHz spectrum, coaxial UVC video overlay, and built-in Left/Right test audio in your browser at `http://127.0.0.1:8765`.
-- **Android USB-OTG App (`android/`):** Standalone app (built via `./android/build_apk.sh`) that talks directly to `RP2040`, `FT232HL`, and the UVC camera (`usbdevfs` isochronous MJPEG — no root required), runs native C11 Functional Beamforming in real time, supports Portrait & Landscape + tap-to-hide UI, and records synced **H.264 MP4 + optional phone-mic AAC audio** straight to your phone's Gallery.
+- **Android USB-OTG App (`android/`):** Standalone app (built via `./android/build_apk.sh`, see below) that talks directly to `RP2040`, `FT232HL`, and the UVC camera (`usbdevfs` isochronous MJPEG — no root required), runs native C11 Functional Beamforming in real time, supports Portrait & Landscape + tap-to-hide UI, and records synced **H.264 MP4 + optional phone-mic AAC audio** straight to your phone's Gallery.
+- **Web app tools** (`host/soniccam_web.py`; none of these is validated on hardware yet):
+  - *Mic calibration wizard:* capture one wideband source at 3+ measured positions, solve per-mic gain and phase, save to `host/mic_cal.json` or store on the RP2040. Also applied by `soniccam_live.py`; CLI: `host/calib.py`.
+  - *Camera alignment:* optional chessboard lens calibration plus a pose fit from 3+ clicked sources (`host/camera.json`). Without it the click fit is used.
+  - *Discharge pattern / bearing spectrum:* phase-resolved pulses and envelope spectrum of the beam at the listen aim or loudest point.
+  - *Acoustic panorama:* stitched heat map while the camera turns on the spot.
+  - Each panel states what its result can and cannot tell you. Without hardware: `python3 host/soniccam_web.py --replay capture.npz`.
 - **Hardware Bring-Up & Raw Capture (`host/soniccam_bringup.py`):** Automated 64-mic health check, synthetic 96 kS/s link test, and Acoular-compatible beamforming using [docs/soniccam64_acoular_micgeom.xml](docs/soniccam64_acoular_micgeom.xml).
+
+---
+
+### Building the Android APK
+
+Needs a JDK, an Android SDK (build-tools 34.0.0, platform 34) and NDK r27. No container is needed.
+
+```bash
+ANDROID_HOME=$HOME/Android/Sdk ./android/build_apk.sh   # ANDROID_NDK_HOME overrides $ANDROID_HOME/ndk/27.3.13750724
+```
+
+### Running the tests
+
+```bash
+pip install -r host/requirements.txt
+python3 -m pytest host/tests fw/tests fpga/tests   # fpga tests need iverilog
+python3 android/gen_geometry.py --check
+J=$(dirname $(dirname $(readlink -f $(which javac))))
+gcc -O2 -Iandroid/test -Iandroid/jni -I$J/include -I$J/include/linux android/test/test_dsp.c -lm -o /tmp/test_dsp && /tmp/test_dsp
+```
+
+The host tests read `docs/soniccam64_acoular_micgeom.xml`; with a sparse checkout, add it first.
 
 ---
 

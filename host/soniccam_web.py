@@ -20,6 +20,7 @@ os.environ.setdefault("MKL_NUM_THREADS", "1")
 
 import argparse
 import base64
+import collections
 import hmac
 import json
 import math
@@ -36,8 +37,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+import calib
+import camera
 import dsp
 import extras
+import modes
 from soniccam_bringup import FRAME_LEN, parse_frames
 from soniccam_link import rp2040_exec
 
@@ -46,6 +50,8 @@ CALIB_PATH = ROOT / "host" / "calibration.json"
 CLIP_PATH = Path("/tmp/soniccam_calib_clip.npz")
 SURVEY_PATH = ROOT / "host" / "survey.json"
 SURVEY_MAX = 200
+MICCAL_PATH = ROOT / "host" / "mic_cal.json"
+CAMERA_PATH = ROOT / "host" / "camera.json"
 
 FS = 96000.0
 NFFT = 512
@@ -191,6 +197,215 @@ class SonicCamEngine:
         self._clip_frames = []
         self._clip_meta = []
         self.last_clip_count = 0
+
+        self.recent = collections.deque(maxlen=int(3 * FS) // (NFFT * 6) + 1)  # last ~3 s of PCM
+        self.miccal_caps, self.miccal = [], None
+        if MICCAL_PATH.exists():
+            try:
+                self.miccal = calib.load(MICCAL_PATH)
+            except (OSError, ValueError, KeyError) as e:
+                self.last_err = f"Ignored {MICCAL_PATH.name}: {e}"
+        self.cam_model, self._maps, self._boards = None, (None, None), []
+        if CAMERA_PATH.exists():
+            try:
+                self.cam_model = camera.load(CAMERA_PATH)
+            except (OSError, ValueError, KeyError) as e:
+                self.last_err = f"Ignored {CAMERA_PATH.name}: {e}"
+        self.pano, self._pano_on, self._pano_rejected = None, False, 0
+
+    # ---- mic calibration wizard (plan 2.2) ----
+    def _recent_pcm(self, seconds=1.0):
+        chunks = list(self.recent)
+        n = int(seconds * FS)
+        if sum(map(len, chunks)) < n:
+            raise ValueError(f"need {seconds:g} s of audio; wait a moment")
+        return np.concatenate(chunks)[-n:]
+
+    def miccal_action(self, body):
+        action = body.get("action")
+        run = lambda expr, port: self._rp(expr)
+        if action == "capture":
+            pos = [_finite(body.get(k)) for k in "xyz"]
+            if None in pos or not (abs(pos[0]) <= 3 and abs(pos[1]) <= 3 and 0.1 <= pos[2] <= 5):
+                raise ValueError("source position: x, y within 3 m, z from 0.1 to 5 m")
+            if len(self.miccal_caps) >= 8:
+                raise ValueError("8 positions is enough: solve or clear")
+            self.miccal_caps.append((self._recent_pcm(), tuple(pos)))
+        elif action == "solve":
+            if len(self.miccal_caps) < 3:
+                raise ValueError(f"capture at least 3 source positions (have {len(self.miccal_caps)})")
+            cal = calib.solve(self.miccal_caps, self.coords, self.c_ms, FS)
+            calib.save(MICCAL_PATH, cal)
+            self.miccal, self._acc = cal, None
+        elif action in ("push", "pull"):
+            if self.replay:
+                raise ValueError("no RP2040 in replay mode")
+            if action == "push":
+                if self.miccal is None:
+                    raise ValueError("nothing to store: solve or load first")
+                calib.push(self.miccal, self.rp_port, run)
+            else:
+                cal = calib.pull(self.rp_port, run)
+                if cal is None:
+                    raise ValueError("no calibration stored on the RP2040")
+                calib.save(MICCAL_PATH, cal)
+                self.miccal, self._acc = cal, None
+        elif action == "clear":  # local only; an RP2040 copy stays until overwritten
+            self.miccal_caps, self.miccal, self._acc = [], None, None
+            MICCAL_PATH.unlink(missing_ok=True)
+        else:
+            raise ValueError("unknown action")
+        return {"ok": True, **self.miccal_state()}
+
+    def miccal_state(self):
+        cal = self.miccal
+        return {"positions": len(self.miccal_caps), "active": cal is not None,
+                "bad": [m + 1 for m in cal.get("bad", [])] if cal else [],
+                "spread_deg": cal.get("spread_deg") if cal else None}
+
+    # ---- camera alignment (plan 2.7) ----
+    def _camera_for(self, w, h):
+        """Camera model scaled to the frame, or None -> click homography."""
+        cam = self.cam_model
+        if cam is None or cam.get("cam_rotate", 0) != self.cam_rotate:
+            return None
+        if tuple(cam["size"]) == (w, h):
+            return cam
+        sx, sy = w / cam["size"][0], h / cam["size"][1]
+        if abs(sx / sy - 1) > 0.01:
+            return None
+        return {**cam, "K": np.diag([sx, sy, 1.0]) @ cam["K"], "size": (w, h)}
+
+    def _grid_maps(self, cam, z):
+        key = (id(self.cam_model), z, tuple(cam["size"]))
+        if self._maps[0] != key:
+            self._maps = (key, camera.grid_maps(cam, z, TX_MAX, TY_MAX, GRID_NX, GRID_NY))
+        return self._maps[1]
+
+    def _warp_heat(self, heat, H, cam, z, w, h):
+        if cam is None:
+            return cv2.warpPerspective(heat, H @ M_GRID_TO_TAN, (w, h), flags=cv2.INTER_CUBIC,
+                                       borderMode=cv2.BORDER_CONSTANT, borderValue=0.0)
+        mx, my = self._grid_maps(cam, z)
+        return cv2.remap(heat, mx, my, cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT, borderValue=0.0)
+
+    def camera_action(self, body):
+        action = body.get("action")
+        if action == "clear":
+            self.cam_model, self._boards = None, []
+            CAMERA_PATH.unlink(missing_ok=True)
+            return {"ok": True, **self.camera_state()}
+        with self.lock:
+            frame = None if self.latest_frame is None else self.latest_frame.copy()
+            points, z = list(self.calib_points), self.z_dist
+        if frame is None:
+            raise ValueError("no camera frame")
+        h, w = frame.shape[:2]
+        if action == "board":
+            cols, rows = _finite(body.get("cols", 9)), _finite(body.get("rows", 6))
+            if cols is None or rows is None or not (3 <= cols <= 20 and 3 <= rows <= 20):
+                raise ValueError("cols and rows are inner corners, 3 to 20")
+            size = (int(cols), int(rows))
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            if not cv2.findChessboardCornersSB(gray, size)[0]:
+                raise ValueError(f"no {size[0]}x{size[1]} chessboard in this frame")
+            if self._boards and (self._boards[0][0] != gray.shape or self._boards[0][1] != size):
+                self._boards = []
+            self._boards = (self._boards + [(gray.shape, size, gray)])[-30:]
+            return {"ok": True, **self.camera_state()}
+        if action == "intrinsics":
+            square = _finite(body.get("square", 0.025))
+            if square is None or not 0.005 <= square <= 0.2:
+                raise ValueError("square size in metres, 0.005 to 0.2")
+            if len(self._boards) < 5:
+                raise ValueError(f"capture at least 5 chessboard views (have {len(self._boards)})")
+            _, (cols, rows), _ = self._boards[0]
+            cam = camera.calibrate([g for _, _, g in self._boards], cols, rows, square)
+        elif action == "pose":
+            offset = [_finite(body.get(k, 0)) for k in "xyz"]
+            if None in offset or max(map(abs, offset)) > 1:
+                raise ValueError("camera offset from array centre, within 1 m")
+            base = self._camera_for(w, h) or camera.default_camera(w, h)
+            cam = camera.solve_pose(base, points, offset, z)
+            if not cam["pose_rms_px"] <= 0.05 * w:
+                raise ValueError(f"fit too poor ({cam['pose_rms_px']:.0f} px rms): clear the clicks and retry")
+        else:
+            raise ValueError("unknown action")
+        cam["cam_rotate"] = self.cam_rotate
+        camera.save(CAMERA_PATH, cam)
+        self.cam_model = camera.load(CAMERA_PATH)
+        return {"ok": True, **self.camera_state()}
+
+    def camera_state(self):
+        cam = self.cam_model
+        return {"model": cam is not None, "views": len(self._boards),
+                "active": self._camera_for(self.frame_w, self.frame_h) is not None,
+                "rms_px": None if cam is None else cam.get("rms_px"),
+                "pose_rms_px": None if cam is None else cam.get("pose_rms_px")}
+
+    # ---- PRPD / bearing / panorama (plan phase 4) ----
+    def analyse_mode(self, body):
+        mode, mains = body.get("mode"), _finite(body.get("mains"))
+        if mode not in ("prpd", "bearing") or mains not in (None, 50.0, 60.0):
+            raise ValueError("mode is prpd or bearing; mains is 50, 60 or empty")
+        pcm = self._recent_pcm(2.0)
+        with self.lock:
+            tx, ty = self.listen_aim or (self.peak_tx, self.peak_ty)
+            z, c, lo, hi = self.z_dist, self.c_ms, self.f_lo, self.f_hi
+        env = modes.beam_envelope(pcm, self.coords, np.array([tx * z, ty * z, z]), c, lo, hi)
+        aim = [round(math.degrees(math.atan(a)), 1) for a in (tx, ty)]
+        if mode == "prpd":
+            r = modes.prpd(env, FS, mains=mains)
+            out = {k: r[k] for k in ("mains_hz", "f0_hz", "periodic", "limit")}
+            out["phase_deg"], out["amp"] = r["phase_deg"][:3000].tolist(), r["amp"][:3000].tolist()
+        else:
+            r = modes.envelope_spectrum(env, FS)
+            out = {"amp": r["amp"].tolist(), "f_max": float(r["freqs"][-1]), "floor": r["floor"],
+                   "peaks": r["peaks"], "limit": r["limit"]}
+        return {"ok": True, "aim": aim, **out}
+
+    def pano_action(self, body):
+        action = body.get("action")
+        if action == "start":
+            if not self._pano_on:
+                cam = self.cam_model
+                fov = 76.0 if cam is None else math.degrees(2 * math.atan(cam["size"][0] / 2 / cam["K"][0][0]))
+                self.pano, self._pano_on, self._pano_rejected = modes.Panorama(fov_x_deg=fov), True, 0
+                self.pano.frames = 0
+                threading.Thread(target=self._pano_loop, args=(self.pano,), daemon=True).start()
+        elif action == "stop":
+            self._pano_on = False
+        elif action == "reset":
+            self.pano, self._pano_on = None, False
+        elif action != "status":
+            raise ValueError("unknown action")
+        return {"ok": True, "running": self._pano_on, "frames": 0 if self.pano is None else self.pano.frames,
+                "rejected": self._pano_rejected, "limit": modes.LIMITS["panorama"]}
+
+    def _pano_loop(self, pano):
+        while self.running and self._pano_on and self.pano is pano:
+            with self.lock:
+                frame = None if self.latest_frame is None else self.latest_frame.copy()
+                heat, H, z = self.latest_heat_grid.copy(), self.H_tan_to_px.copy(), self.z_dist
+            if frame is not None:
+                h, w = frame.shape[:2]
+                warped = np.clip(self._warp_heat(heat, H, self._camera_for(w, h), z, w, h), 0, 1)
+                try:
+                    if pano.add(frame, warped):
+                        pano.frames += 1
+                    else:
+                        self._pano_rejected += 1
+                except ValueError as e:  # frame size changed (camera rotated)
+                    self.last_err, self._pano_on = f"Panorama stopped: {e}", False
+            time.sleep(0.4)
+
+    def pano_jpeg(self):
+        pano = self.pano
+        img = None if pano is None else pano.render()
+        if img is None:
+            return None
+        ok, jpg = cv2.imencode(".jpg", img)
+        return jpg.tobytes() if ok else None
 
     def _load_calibration(self):
         if CALIB_PATH.exists():
@@ -412,6 +627,7 @@ class SonicCamEngine:
                             "px": round(cx, 1), "py": round(cy, 1),
                             "tx": round(self.peak_tx, 4), "ty": round(self.peak_ty, 4),
                             "snr": round(self.peak_snr_db, 1),
+                            "z": self.z_dist,
                         }
                     )
                     self.last_auto_time = now
@@ -484,6 +700,7 @@ class SonicCamEngine:
                 self._rebuild_steering()
                 self._acc = None
             self.last_pcm, self.last_pcm_t = np.array(pcm), time.perf_counter()
+            self.recent.append(self.last_pcm)
             self.dead_pcm, self.clip_mics = extras.channel_health(pcm)
             self._feed_listeners(pcm)
             with self.lock:
@@ -510,6 +727,9 @@ class SonicCamEngine:
             # squelch level stays uncompensated so squelch_db keeps its meaning
             band_level_db = float(20.0 * np.log10(np.sqrt(np.mean(np.abs(Xb) ** 2)) + 1e-6))
             Xb = Xb * dsp.droop_gain(FREQS_ALL[bins])[None, :, None].astype(np.float32)
+            cal = self.miccal
+            if cal is not None:
+                Xb = calib.apply(Xb, FREQS_ALL[bins], cal)
             energy = np.sum(np.abs(Xb) ** 2, axis=(0, 2))
             top = np.argsort(energy)[-TOP_BINS:]
             S = dsp.csm(Xb[:, top, :])
@@ -600,8 +820,17 @@ class SonicCamEngine:
             if u is None or v is None:
                 self.listen_aim = None
                 return {"ok": True, "aim": None}
-            t = np.linalg.solve(self.H_tan_to_px, [u * self.frame_w, v * self.frame_h, 1.0])
-            self.listen_aim = (float(np.clip(t[0] / t[2], -TX_MAX, TX_MAX)), float(np.clip(t[1] / t[2], -TY_MAX, TY_MAX)))
+            cam = self._camera_for(self.frame_w, self.frame_h)
+            if cam is None:
+                t = np.linalg.solve(self.H_tan_to_px, [u * self.frame_w, v * self.frame_h, 1.0])
+                tx, ty = t[0] / t[2], t[1] / t[2]
+            else:  # the remap tables already hold pixel -> grid position
+                mx, my = self._grid_maps(cam, self.z_dist)
+                iy = int(np.clip(v * self.frame_h, 0, mx.shape[0] - 1))
+                ix = int(np.clip(u * self.frame_w, 0, mx.shape[1] - 1))
+                tx = mx[iy, ix] / (GRID_NX - 1) * 2 * TX_MAX - TX_MAX
+                ty = TY_MAX - my[iy, ix] / (GRID_NY - 1) * 2 * TY_MAX
+            self.listen_aim = (float(np.clip(tx, -TX_MAX, TX_MAX)), float(np.clip(ty, -TY_MAX, TY_MAX)))
             return {"ok": True, "aim": [round(math.degrees(math.atan(a)), 1) for a in self.listen_aim]}
 
     def auto_band(self):
@@ -655,7 +884,10 @@ class SonicCamEngine:
             self._save_survey()
             return {"ok": True, "count": 0}
 
-    def _project_tan(self, tx, ty, H):
+    def _project_tan(self, tx, ty, H, cam=None, z=1.2):
+        if cam is not None:
+            p = camera.project(cam, tx, ty, z)
+            return (float(p[0]), float(p[1])) if np.isfinite(p).all() else None
         v = H @ np.array([tx, ty, 1.0], dtype=np.float64)
         if abs(v[2]) < 1e-9:
             return None
@@ -673,6 +905,7 @@ class SonicCamEngine:
             h, w = disp.shape[:2]
             heat_norm = self.latest_heat_grid.copy()
             H = self.H_tan_to_px.copy()
+            cam, z = self._camera_for(w, h), self.z_dist
             show_heat = self.show_heatmap
             show_rect = self.show_fov_rect
             show_cross = self.show_crosshair
@@ -683,7 +916,7 @@ class SonicCamEngine:
             points = list(self.calib_points)
             tbox = self.track_box if self.track_active else None
             tscore = self.track_score
-            calibrated = self.calibrated
+            calibrated = self.calibrated or cam is not None
             rec = self.recording_clip
             rec_n = len(self._clip_frames)
             sources = list(self.sources) if time.perf_counter() - self.sources_t < 8.0 else []
@@ -691,15 +924,7 @@ class SonicCamEngine:
 
         # 1. Warp feathered acoustic heatmap onto camera frame
         if show_heat and float(np.max(heat_norm)) > 0.02:
-            H_grid = H @ M_GRID_TO_TAN
-            warped = cv2.warpPerspective(
-                heat_norm,
-                H_grid,
-                (w, h),
-                flags=cv2.INTER_CUBIC,
-                borderMode=cv2.BORDER_CONSTANT,
-                borderValue=0.0,
-            )
+            warped = self._warp_heat(heat_norm, H, cam, z, w, h)
             warped = np.clip(warped, 0.0, 1.0)
             warped_u8 = (warped * 255.0).astype(np.uint8)
             heat_bgr = cv2.applyColorMap(warped_u8, cmap_id)
@@ -710,7 +935,7 @@ class SonicCamEngine:
         # 2. Dashed rectangle showing SonicCam acoustic FOV
         if show_rect:
             corners_tan = [(-TX_MAX, TY_MAX), (TX_MAX, TY_MAX), (TX_MAX, -TY_MAX), (-TX_MAX, -TY_MAX)]
-            pts = [self._project_tan(cx_t, cy_t, H) for cx_t, cy_t in corners_tan]
+            pts = [self._project_tan(cx_t, cy_t, H, cam, z) for cx_t, cy_t in corners_tan]
             if all(p is not None for p in pts):
                 ipts = [(int(round(p[0])), int(round(p[1]))) for p in pts]
                 color = (0, 255, 255) if calibrated else (255, 210, 0)
@@ -723,7 +948,7 @@ class SonicCamEngine:
 
         # 3. Show crosshair ONLY when sound passes the noise gate (no jittery crosshair in silence!)
         if show_cross and gate > 0.15:
-            p = self._project_tan(ptx, pty, H)
+            p = self._project_tan(ptx, pty, H, cam, z)
             if p is not None:
                 px, py = int(round(p[0])), int(round(p[1]))
                 if -20 <= px <= w + 20 and -20 <= py <= h + 20:
@@ -736,7 +961,7 @@ class SonicCamEngine:
                     cv2.putText(disp, txt, (px + 18, py - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.55, col, 1, cv2.LINE_AA)
 
         for n, src in enumerate(sources, 1):
-            p = self._project_tan(src["tx"], src["ty"], H)
+            p = self._project_tan(src["tx"], src["ty"], H, cam, z)
             if p is not None and -20 <= p[0] <= w + 20 and -20 <= p[1] <= h + 20:
                 q = (int(p[0]), int(p[1]))
                 cv2.drawMarker(disp, q, (255, 255, 255), cv2.MARKER_DIAMOND, 20, 2)
@@ -798,6 +1023,7 @@ class SonicCamEngine:
                     "px": round(cx, 1), "py": round(cy, 1),
                     "tx": round(self.peak_tx, 4), "ty": round(self.peak_ty, 4),
                     "snr": round(self.peak_snr_db, 1),
+                    "z": self.z_dist,
                 }
             )
             self.last_auto_time = time.perf_counter()
@@ -812,6 +1038,9 @@ class SonicCamEngine:
         w, h = self.frame_w, self.frame_h
         src = np.array([[p["tx"], p["ty"]] for p in pts], dtype=np.float64)
         dst = np.array([[p["u"] * w, p["v"] * h] for p in pts], dtype=np.float64)
+        if np.linalg.matrix_rank(np.column_stack([src, np.ones(len(src))]), tol=0.05) < 3:
+            # a degenerate fit gives a singular H, which breaks overlay and listen aim
+            return {"ok": False, "error": "Points are in one spot or line: move the source between clicks"}
         H = None
         if len(pts) >= 6:
             H, _ = cv2.findHomography(src, dst, cv2.RANSAC, 35.0)
@@ -880,6 +1109,7 @@ class SonicCamEngine:
                 "raw_recording": self.rec is not None, "raw_path": self.rec_path,
                 "frozen": self.frozen, "integrate": self.integrate, "grade_ref_db": self.grade_ref_db,
                 "level_1m_db": self.grade()[0], "grade": self.grade()[1], "survey_count": len(self.survey),
+                "miccal": self.miccal_state(), "camera": self.camera_state(),
             }
 
     def update_config(self, cfg):
@@ -1093,6 +1323,76 @@ HTML_PAGE = r"""<!DOCTYPE html>
       <button onclick="clearPoints(true)">Reset Default</button>
     </div>
   </div>
+
+  <div class="card">
+    <h2>4. Mic calibration wizard</h2>
+    <div class="mono">Put one steady wideband source at a measured position, capture, move it, repeat (3+ positions), then solve. x right, y up, z out from the array, metres.</div>
+    <div class="row">
+      <input id="mcX" type="number" step="0.05" value="0" aria-label="Source x in metres" style="width:30%">
+      <input id="mcY" type="number" step="0.05" value="0" aria-label="Source y in metres" style="width:30%">
+      <input id="mcZ" type="number" step="0.05" value="1" aria-label="Source z in metres" style="width:30%">
+    </div>
+    <div class="row">
+      <button id="mcCapture" onclick="mic('capture')">Capture</button>
+      <button id="mcSolve" class="primary" onclick="mic('solve')">Solve</button>
+      <button id="mcClear" onclick="mic('clear')">Clear</button>
+    </div>
+    <div class="row">
+      <button id="mcPush" onclick="mic('push')">Store on RP2040</button>
+      <button id="mcPull" onclick="mic('pull')">Load from RP2040</button>
+    </div>
+    <div id="mcInfo" class="mono" aria-live="polite"></div>
+  </div>
+
+  <div class="card">
+    <h2>5. Camera alignment</h2>
+    <div class="mono">Optional lens step: show a chessboard at 5+ angles. Then click 3+ sound sources on the video and fit the pose. Without it the click fit above is used.</div>
+    <div class="row">
+      <label class="ctrl">Cols <input id="cbCols" type="number" value="9" min="3" max="20" style="width:60px"></label>
+      <label class="ctrl">Rows <input id="cbRows" type="number" value="6" min="3" max="20" style="width:60px"></label>
+      <label class="ctrl">Square m <input id="cbSq" type="number" value="0.025" step="0.001" style="width:80px"></label>
+    </div>
+    <div class="row">
+      <button id="camBoard" onclick="camAct('board')">Capture board</button>
+      <button id="camIntr" onclick="camAct('intrinsics')">Calibrate lens</button>
+    </div>
+    <div class="mono">Camera position from array centre, m (right, up, forward)</div>
+    <div class="row">
+      <input id="cpX" type="number" step="0.01" value="0" aria-label="Camera x offset" style="width:30%">
+      <input id="cpY" type="number" step="0.01" value="0" aria-label="Camera y offset" style="width:30%">
+      <input id="cpZ" type="number" step="0.01" value="0" aria-label="Camera z offset" style="width:30%">
+    </div>
+    <div class="row">
+      <button id="camPose" class="primary" onclick="camAct('pose')">Fit pose from clicks</button>
+      <button id="camClear" onclick="camAct('clear')">Remove camera model</button>
+    </div>
+    <div id="camInfo" class="mono" aria-live="polite"></div>
+  </div>
+
+  <div class="card">
+    <h2>6. Discharge &amp; bearing</h2>
+    <div class="mono">Uses the last 2 s, the current band, and the listen aim (else the loudest point).</div>
+    <div class="row">
+      <select id="mains" aria-label="Mains frequency" style="flex:1"><option value="">Mains: auto</option><option value="50">50 Hz</option><option value="60">60 Hz</option></select>
+      <button id="btnPrpd" onclick="runMode('prpd')">Discharge pattern</button>
+      <button id="btnBearing" onclick="runMode('bearing')">Bearing spectrum</button>
+    </div>
+    <canvas id="modeCanvas" width="310" height="130" style="width:100%;background:#010409;border-radius:6px" aria-label="Discharge phase pattern or envelope spectrum"></canvas>
+    <div id="modeInfo" class="mono" aria-live="polite"></div>
+    <div id="modeLimit" class="mono"></div>
+  </div>
+
+  <div class="card">
+    <h2>7. Acoustic panorama</h2>
+    <div class="row">
+      <button id="panoStart" onclick="pano('start')">Start</button>
+      <button id="panoStop" onclick="pano('stop')">Stop</button>
+      <button id="panoReset" onclick="pano('reset')">Reset</button>
+    </div>
+    <div id="panoInfo" class="mono" aria-live="polite"></div>
+    <a id="panoLink" href="/api/pano.jpg" target="_blank" style="display:none"><img id="panoImg" alt="Acoustic panorama" style="width:100%"></a>
+    <div class="mono">__PANO_LIMIT__</div>
+  </div>
 </div>
 
 <script>
@@ -1170,6 +1470,63 @@ async function act(url) {
   if (r.f_lo) t = 'Band ' + (r.f_lo/1000).toFixed(1) + '-' + (r.f_hi/1000).toFixed(1) + ' kHz';
   document.getElementById('actInfo').textContent = t;
 }
+const num = (id) => document.getElementById(id).value;
+async function mic(action) {
+  document.getElementById('mcInfo').textContent = action === 'solve' ? 'Solving… (about 10 s)' : '…';
+  const r = await postJson('/api/miccal', {action, x: num('mcX'), y: num('mcY'), z: num('mcZ')});
+  document.getElementById('mcInfo').textContent = r.ok ? micText(r) : 'Error: ' + r.error;
+}
+function micText(m) {
+  return m.positions + ' position(s) captured | ' + (m.active ? 'calibration ON, spread ' + m.spread_deg + '°, bad mics: ' + (m.bad.join(', ') || 'none') : 'no calibration');
+}
+async function camAct(action) {
+  const pose = action === 'pose';
+  document.getElementById('camInfo').textContent = '…';
+  const r = await postJson('/api/camera', {action, cols: num('cbCols'), rows: num('cbRows'), square: num('cbSq'),
+    x: pose ? num('cpX') : 0, y: pose ? num('cpY') : 0, z: pose ? num('cpZ') : 0});
+  document.getElementById('camInfo').textContent = r.ok ? camText(r) : 'Error: ' + r.error;
+}
+function camText(c) {
+  let t = c.views + ' board view(s) | ' + (c.model ? (c.active ? 'camera model ON' : 'camera model saved for another rotation/size') : 'using click fit');
+  if (c.rms_px != null) t += ' | lens ' + c.rms_px.toFixed(2) + ' px';
+  if (c.pose_rms_px != null) t += ' | pose ' + c.pose_rms_px.toFixed(1) + ' px';
+  return t;
+}
+async function runMode(mode) {
+  const info = document.getElementById('modeInfo'), c = document.getElementById('modeCanvas'), g = c.getContext('2d');
+  info.textContent = 'Analysing…';
+  const r = await postJson('/api/mode', {mode, mains: num('mains')});
+  g.clearRect(0, 0, c.width, c.height);
+  if (!r.ok) { info.textContent = 'Error: ' + r.error; return; }
+  document.getElementById('modeLimit').textContent = r.limit;
+  const at = 'aim ' + r.aim[0] + '°, ' + r.aim[1] + '° | ';
+  g.fillStyle = g.strokeStyle = '#3fb950';
+  if (mode === 'prpd') {
+    if (!r.periodic) { info.textContent = at + 'no mains-locked pattern'; return; }
+    const top = Math.max(1, ...r.amp);
+    r.phase_deg.forEach((p, i) => g.fillRect(p / 360 * c.width, c.height - 4 - r.amp[i] / top * (c.height - 8), 2, 2));
+    info.textContent = at + r.amp.length + ' pulses, ' + r.f0_hz.toFixed(2) + ' Hz (phase 0-360° left to right)';
+  } else {
+    const top = Math.max(1e-9, ...r.amp);
+    g.beginPath();
+    r.amp.forEach((a, i) => { const x = i / (r.amp.length - 1) * c.width, y = c.height - 2 - a / top * (c.height - 8); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke();
+    info.textContent = at + '0-' + Math.round(r.f_max) + ' Hz | ' + (r.peaks.map(p => p.hz.toFixed(1) + ' Hz (snr ' + p.snr.toFixed(0) + ')').join(', ') || 'no clear repetition');
+  }
+}
+let panoTimer = null, panoSeq = 0;
+async function pano(action) {
+  clearTimeout(panoTimer);
+  const seq = ++panoSeq;
+  const r = await postJson('/api/pano', {action});
+  if (seq !== panoSeq) return;  // a later click supersedes an in-flight status poll
+  if (!r.ok) { document.getElementById('panoInfo').textContent = 'Error: ' + r.error; return; }
+  document.getElementById('panoInfo').textContent = (r.running ? 'Panning: turn slowly. ' : '') + r.frames + ' frame(s) placed' + (r.rejected ? ', ' + r.rejected + ' rejected (slower, or aim at more texture)' : '');
+  document.getElementById('panoLink').style.display = r.frames ? 'block' : 'none';
+  if (r.frames) document.getElementById('panoImg').src = '/api/pano.jpg?' + Date.now();
+  if (r.running) panoTimer = setTimeout(() => pano('status'), 1000);
+}
+
 async function toggleClip() {
   const r = await postJson('/api/clip/toggle', {});
   const b = document.getElementById('btnClip');
@@ -1215,7 +1572,7 @@ function preset(flo, fhi, dr, coh, nu) {
 function toggleListen(on) {
   const a = $id('listenAudio');
   a.style.display = on ? 'block' : 'none';
-  if (on) { a.src = '/api/listen.wav?' + Date.now(); a.play(); }
+  if (on) { a.src = '/api/listen.wav?' + Date.now(); a.play().catch(() => {}); }
   else { a.pause(); a.removeAttribute('src'); a.load(); postJson('/api/listen', {}); }
 }
 function download(url, name) { const a = document.createElement('a'); a.href = url; a.download = name; a.click(); }
@@ -1293,7 +1650,7 @@ async function poll() {
     document.getElementById('bEnv').textContent = `c=${st.c_ms}m/s`;
     camRotate = st.cam_rotate; document.getElementById('rotLbl').textContent = camRotate + '°';
     let info = `Lvl: ${st.band_level_db.toFixed(1)} dB | Coherence: ${st.coherence_ratio.toFixed(1)}x\n`;
-    info += st.calibrated ? `Calib: SAVED (err=${st.calib_meta.rms_px}px, FOV≈${st.calib_meta.est_fov_x_deg}°)` : `Calib: Default FOV (${st.calib_count} clicks)`;
+    info += st.camera.active ? 'Calib: camera model' : st.calibrated ? `Calib: SAVED (err=${st.calib_meta.rms_px}px, FOV≈${st.calib_meta.est_fov_x_deg}°)` : `Calib: Default FOV (${st.calib_count} clicks)`;
     if (st.last_err) info += `\nERR: ${st.last_err}`;
     document.getElementById('calibInfo').textContent = info;
     drawSpec(st.spectrum_db, st.f_lo, st.f_hi);
@@ -1302,6 +1659,8 @@ async function poll() {
     drawGram(st.spectrum_db, st.f_lo, st.f_hi);
     $id('gradeInfo').textContent = st.grade ? 'Relative grade: ' + st.grade.toUpperCase() + ' (' + st.level_1m_db + ' dB @1 m, uncalibrated)' : 'Grade: -- (nothing above the gate)';
     $id('svCount').textContent = st.survey_count;
+    if (!$id('mcInfo').textContent) $id('mcInfo').textContent = micText(st.miccal);
+    if (!$id('camInfo').textContent) $id('camInfo').textContent = camText(st.camera);
   } catch (e) {}
   setTimeout(poll, 220);
 }
@@ -1388,7 +1747,7 @@ def make_handler(engine: SonicCamEngine, token=None):
                 return
             path = urllib.parse.urlparse(self.path).path
             if path in ("/", "/index.html"):
-                body = HTML_PAGE.encode("utf-8")
+                body = HTML_PAGE.replace("__PANO_LIMIT__", modes.LIMITS["panorama"]).encode("utf-8")
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
@@ -1407,6 +1766,17 @@ def make_handler(engine: SonicCamEngine, token=None):
                     self._send_file(extras.report_csv(entries), "text/csv", "soniccam_survey.csv")
                 else:
                     self._send_file(extras.report_html(entries), "text/html", "soniccam_survey.html")
+            elif path == "/api/pano.jpg":
+                jpg = engine.pano_jpeg()
+                if jpg is None:
+                    self.send_error(HTTPStatus.NOT_FOUND)
+                    return
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(len(jpg)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(jpg)
             elif path == "/api/listen.wav":
                 self._listen_stream()
             elif path == "/video_feed":
@@ -1440,7 +1810,14 @@ def make_handler(engine: SonicCamEngine, token=None):
                 body = {}
             if not isinstance(body, dict):
                 body = {}
-            if path == "/api/autofocus":
+            wizard = {"/api/miccal": engine.miccal_action, "/api/camera": engine.camera_action,
+                      "/api/mode": engine.analyse_mode, "/api/pano": engine.pano_action}.get(path)
+            if wizard:
+                try:
+                    self._send_json(wizard(body))
+                except (ValueError, RuntimeError, OSError, KeyError, cv2.error) as e:
+                    self._send_json({"ok": False, "error": str(e)})
+            elif path == "/api/autofocus":
                 self._send_json(engine.auto_focus())
             elif path == "/api/analyse":
                 self._send_json(engine.analyse())
@@ -1457,7 +1834,11 @@ def make_handler(engine: SonicCamEngine, token=None):
             elif path == "/api/config":
                 self._send_json(engine.update_config(body))
             elif path == "/api/click":
-                self._send_json(engine.click_video(float(body.get("u", 0.5)), float(body.get("v", 0.5)), body.get("mode", "record")))
+                u, v = _finite(body.get("u", 0.5)), _finite(body.get("v", 0.5))
+                if u is None or v is None or not (0 <= u <= 1 and 0 <= v <= 1):
+                    self._send_json({"ok": False, "error": "u, v must be 0..1"}, 400)
+                else:
+                    self._send_json(engine.click_video(u, v, body.get("mode", "record")))
             elif path == "/api/calib/fit":
                 self._send_json(engine.fit_and_save())
             elif path == "/api/calib/reset":
@@ -1497,4 +1878,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

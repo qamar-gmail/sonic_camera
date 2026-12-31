@@ -4,19 +4,19 @@ Base: `ad686fb` (upstream `jlcjak/sonic_camera`). Sections 3-9 are the original 
 
 ## Status (31 Dec 2026, branch `phase-work`)
 
-Software checks only: **nothing has run on hardware**. Only the PR #3 merge is committed (`74ebc4d`).
+Software checks only: **nothing has run on hardware**. 45 Python/RTL tests and the Android host test pass. All committed on `phase-work`, not pushed.
 
 | Item | State |
 |---|---|
-| 0.1, 0.2 pair order | Merged; testbench passes on the merged RTL and fails on `ad686fb` (Icarus 12.0); bitstream **not rebuilt** (no Quartus) |
+| 0.1, 0.2 pair order | Merged; testbench passes (Icarus 12.0); bitstream **not rebuilt** (no Quartus) |
 | 0.3 mic test | Open, needs board |
 | 0.4, 0.5 | License request drafted (`UPSTREAM_REQUEST.md`, not sent); order warnings added |
-| 1.1-1.3, 2.1b, 2.3-2.6 (host) | Done; web, live and bring-up share `host/dsp.py` |
-| 1.3, 2.3, 2.4 (Android) | Geometry, droop, diagonal removal, dB done; more bins/overlap not done; APK not built |
-| 3.1-3.6 | Done on replay data; several browser controls not clicked |
-| Phase 4 | Listen, survey report, relative leak grade, max-hold done; PRPD, bearing, panorama skipped |
-| 2.1 FPGA filter, 2.2 calibration wizard, 2.7 camera alignment | Not started (need simulator or board). Calibration *storage* exists on the RP2040 |
-| Phase 5 | `mfg/main/FAB_CHECKLIST.md` only; board unchanged pending 0.3 |
+| 1.x, 2.1b, 2.3-2.6, Phase 3 | Done; checked in software. Timing targets (e.g. plug-in to live <10 s) not measured |
+| 2.1 FPGA filter | RTL done, bit-exact in simulation. **Synthesis, timing and resource fit unchecked** |
+| 2.2 calibration, 2.7 camera alignment | Code and web flows done, synthetic data only |
+| Phase 4 | All rows implemented, including PRPD, bearing and panorama; synthetic data only. Leak L/min and cost not done (needs reference orifices) |
+| Android | All in-band bins, 50% overlap, APK builds; never installed or run on a phone. Set `CIC_R 16` when the new `.rbf` ships |
+| Phase 5 | `mfg/main/FAB_CHECKLIST.md` only; board files unchanged |
 
 ## 1. Short version
 
