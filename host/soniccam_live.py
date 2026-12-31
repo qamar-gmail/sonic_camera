@@ -5,7 +5,6 @@ Works standalone right now (no camera needed), and automatically overlays the ac
 heatmap on the coaxial UVC camera when `--camera /dev/videoX` is provided later!
 """
 import argparse
-import math
 import time
 from pathlib import Path
 
@@ -13,19 +12,8 @@ import cv2
 import numpy as np
 from pyftdi.ftdi import Ftdi
 
+import dsp
 from soniccam_bringup import FRAME_LEN, load_mic_coords, parse_frames, rp2040_exec
-
-
-def build_steering(coords, c_ms, freqs_hz, z_dist=1.5, fov_x=1.5, fov_y=1.12, nx=48, ny=36):
-    gx = np.linspace(-fov_x / 2, fov_x / 2, nx)
-    gy = np.linspace(-fov_y / 2, fov_y / 2, ny)
-    GX, GY = np.meshgrid(gx, gy)
-    G = np.stack([GX.ravel(), GY.ravel(), np.full(GX.size, z_dist)], axis=1)
-    dists = np.linalg.norm(G[:, None, :] - coords[None, :, :], axis=2)
-    rel_d = dists - np.linalg.norm(G, axis=1, keepdims=True)
-    # Steering vector w_m = e^{-j k rel_d} matching rfft phase e^{-j k d_m}
-    A = np.exp(-1j * (2.0 * math.pi * freqs_hz[:, None, None] / c_ms) * rel_d[None, :, :]) / 64.0
-    return A.astype(np.complex64), (ny, nx)
 
 
 def main():
@@ -56,13 +44,13 @@ def main():
 
     def make_band(flo, fhi):
         bins = np.where((freqs_all >= flo) & (freqs_all <= fhi))[0]
-        if len(bins) > 20:
-            bins = bins[np.linspace(0, len(bins) - 1, 20, dtype=int)]
-        A, shape = build_steering(coords, c_ms, freqs_all[bins], z_dist=args.z)
-        return bins, A, shape
+        if len(bins) > 32:
+            bins = bins[np.linspace(0, len(bins) - 1, 32, dtype=int)]
+        nx, ny = 48, 36
+        G = dsp.grid(np.linspace(-0.75, 0.75, nx) / args.z, np.linspace(-0.56, 0.56, ny) / args.z, args.z)
+        return bins, dsp.steering(coords, G, freqs_all[bins], c_ms), (ny, nx)
 
     bins, A, shape = make_band(args.f_lo, args.f_hi)
-    win = np.hanning(nfft).astype(np.float32)[:, None]
 
     cap = cv2.VideoCapture(int(args.camera) if (args.camera and args.camera.isdigit()) else args.camera) if args.camera else None
 
@@ -90,17 +78,8 @@ def main():
             if len(pcm) < nfft:
                 continue
 
-            n_blk = min(len(pcm) // nfft, 8)
-            x = pcm[:n_blk * nfft].astype(np.float32)
-            x -= np.mean(x, axis=0, keepdims=True)
-            X = np.fft.rfft(x.reshape(n_blk, nfft, 64) * win[None, :, :], axis=1)[:, bins, :]  # (B, F, 64)
-            S = np.einsum("bfm,bfn->fmn", X, np.conj(X)) / n_blk
-            for fi in range(S.shape[0]):
-                np.fill_diagonal(S[fi], 0.0)
-
-            # Fast DAS power: b(p) = Re(sum_{m,n} conj(w_m) * S_{mn} * w_n)
-            SW = np.einsum("fmn,fpn->fpm", S, A)
-            power = np.maximum(0.0, np.real(np.einsum("fpm,fpm->p", np.conj(A), SW)))
+            X = dsp.snapshots(pcm, nfft)[:, bins, :] * dsp.droop_gain(freqs_all[bins])[None, :, None]
+            power = dsp.beamform(dsp.csm(X), A)
             db = 10.0 * np.log10(np.maximum(power, 1e-12))
             peak_db = float(np.max(db))
             norm = np.clip((db - (peak_db - args.dr)) / args.dr, 0.0, 1.0).reshape(shape)

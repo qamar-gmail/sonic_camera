@@ -1,0 +1,12 @@
+#!/bin/sh
+# One-command start: find the RP2040, then run the web UI. Extra args go to soniccam_web.py.
+cd "$(dirname "$0")" || exit 1
+PY=python3
+[ -x .venv/bin/python ] && PY=.venv/bin/python
+if ! "$PY" -c 'import numpy, cv2, pyftdi, serial' 2>/dev/null; then
+    echo "Missing Python packages. Run: python3 -m venv .venv && .venv/bin/pip install -r host/requirements.txt" >&2
+    exit 1
+fi
+RP=$("$PY" host/soniccam_link.py --find)
+[ -n "$RP" ] || { echo "RP2040 not found: check the USB-C cable (see 70-soniccam.rules for permissions)." >&2; exit 1; }
+exec "$PY" host/soniccam_web.py --rp-port "$RP" "$@"

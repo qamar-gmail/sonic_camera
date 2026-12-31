@@ -3,46 +3,27 @@
 import argparse
 import glob
 import json
-import math
 import os
-import subprocess
 import sys
 import time
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
-from pyftdi.ftdi import Ftdi
+
+import dsp
+from dsp import load_mic_coords
+from soniccam_link import rp2040_exec
 
 ROOT = Path(__file__).resolve().parent.parent
-MIC_XML = ROOT / "docs/soniccam64_acoular_micgeom.xml"
-MPREMOTE = ROOT / ".venv/bin/mpremote"
 
 FRAME_MAGIC = b"\xAA\x55"
 FRAME_LEN = 132  # 2 sync + 2 seq + 64 * 2 int16
 
 
-def rp2040_exec(py_expr, port=None):
-    """Run a single expression on the RP2040 via mpremote and parse JSON output."""
-    cmd = [str(MPREMOTE)]
-    if port:
-        cmd += ["connect", port]
-    cmd += ["exec", f"import json, main; print(json.dumps({py_expr}))"]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
-    if r.returncode != 0:
-        raise RuntimeError(f"mpremote failed: {r.stderr.strip()} {r.stdout.strip()}")
-    for line in reversed(r.stdout.strip().splitlines()):
-        line = line.strip()
-        if line.startswith("{") or line.startswith("["):
-            return json.loads(line)
-    raise RuntimeError(f"Unexpected RP2040 output: {r.stdout!r}")
-
-
 def capture_ft245_sync(n_bytes=2_000_000, url="ftdi://0x0403:0x6014/1", timeout_s=3.0):
     """Open FT232HL in Synchronous FT245 FIFO mode (0x40) and read raw bytes."""
+    from pyftdi.ftdi import Ftdi
+
     ftdi = Ftdi()
     ftdi.open_from_url(url)
     try:
@@ -119,62 +100,31 @@ def parse_frames(raw: bytes):
     return np.array(seqs_list, dtype=np.uint16), np.vstack(pcm_list), bad
 
 
-def load_mic_coords():
-    tree = ET.parse(MIC_XML)
-    pts = []
-    for el in tree.findall(".//pos"):
-        pts.append([float(el.attrib["x"]), float(el.attrib["y"]), float(el.attrib["z"])])
-    return np.array(pts, dtype=np.float64)
-
-
 def compute_das_map(pcm, fs, c_ms, f_lo=2000.0, f_hi=44000.0, z_dist=1.0, grid_n=49):
-    """Fast frequency-domain Delay-and-Sum beamformer over [f_lo, f_hi]."""
-    coords = load_mic_coords()  # (64, 3) meters
-    x = pcm.astype(np.float64) - np.mean(pcm, axis=0, keepdims=True)
+    """DAS map (dB re peak) over [f_lo, f_hi] on a 1.5 m wide plane, using the 16 strongest bins."""
+    ext = (-0.75, 0.75, -0.75, 0.75)
     nfft = 1024
-    n_blk = len(x) // nfft
-    if n_blk < 1:
-        return np.zeros((grid_n, grid_n)), (-0.75, 0.75, -0.75, 0.75)
-
-    win = np.hanning(nfft)[:, None]
-    X = np.fft.rfft(x[:n_blk * nfft].reshape(n_blk, nfft, 64) * win[None, :, :], axis=1)
+    if len(pcm) < nfft:
+        return np.zeros((grid_n, grid_n)), ext
+    X = dsp.snapshots(pcm, nfft)
     freqs = np.fft.rfftfreq(nfft, 1.0 / fs)
     band = np.where((freqs >= f_lo) & (freqs <= f_hi))[0]
     if len(band) == 0:
         band = np.arange(1, len(freqs))
-
-    # Cross-spectral matrix averaged over blocks, pick top-energy bins in band
-    S = np.einsum("bfm,bfn->fmn", X[:, band, :], np.conj(X[:, band, :])) / n_blk
-    bin_pow = np.real(np.trace(S, axis1=1, axis2=2))
-    top_k = np.argsort(bin_pow)[-min(16, len(band)):]
-
-    gx = np.linspace(-0.75, 0.75, grid_n)
-    gy = np.linspace(-0.75, 0.75, grid_n)
-    GX, GY = np.meshgrid(gx, gy)
-    G = np.stack([GX.ravel(), GY.ravel(), np.full(GX.size, z_dist)], axis=1)  # (P, 3)
-    dists = np.linalg.norm(G[:, None, :] - coords[None, :, :], axis=2)        # (P, 64)
-    d0 = np.linalg.norm(G, axis=1, keepdims=True)
-    rel_d = dists - d0
-
-    power = np.zeros(G.shape[0], dtype=np.float64)
-    for idx in top_k:
-        f = freqs[band[idx]]
-        k = 2.0 * math.pi * f / c_ms
-        # Steering vector w_m = e^{-j k rel_d} matching rfft phase e^{-j k d_m}
-        # so w^H C w = |sum_m e^{+j k (d_{p,m} - d_m)}|^2 focuses cleanly in near & far field!
-        w = np.exp(-1j * k * rel_d) / 64.0
-        C = S[idx].copy()
-        np.fill_diagonal(C, 0.0)  # Diagonal removal for clean sidelobes!
-        # b(p) = Re(w_p^H C w_p)
-        Cw = w @ C.T
-        power += np.maximum(0.0, np.real(np.sum(np.conj(w) * Cw, axis=1)))
-
-    db = 10.0 * np.log10(np.maximum(power, 1e-18))
-    db -= np.max(db)
-    return db.reshape(grid_n, grid_n), (-0.75, 0.75, -0.75, 0.75)
+    Xb = X[:, band, :] * dsp.droop_gain(freqs[band], fs)[None, :, None]
+    top = np.argsort(np.sum(np.abs(Xb) ** 2, axis=(0, 2)))[-16:]
+    axis = np.linspace(-0.75, 0.75, grid_n) / z_dist
+    A = dsp.steering(load_mic_coords(), dsp.grid(axis, axis, z_dist), freqs[band][top], c_ms)
+    db = 10.0 * np.log10(np.maximum(dsp.beamform(dsp.csm(Xb[:, top, :]), A), 1e-18))
+    return (db - db.max()).reshape(grid_n, grid_n), ext
 
 
 def main():
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", default=None, help="RP2040 serial port (auto if omitted)")
     ap.add_argument("--url", default="ftdi://0x0403:0x6014/1", help="FT232HL URL")

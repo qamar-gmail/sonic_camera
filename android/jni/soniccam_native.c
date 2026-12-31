@@ -17,29 +17,8 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-// =============================================================================
-// 1. Exact SonicCam-64 MK1..MK64 Acoular Coordinates (meters, forward camera POV)
-// =============================================================================
-static const float MIC_X[64] = {
-    -0.012002f, -0.026560f, -0.027560f, -0.042596f, -0.022799f, -0.035222f, -0.041232f, -0.054868f,
-    -0.038984f, -0.028853f, -0.047153f, -0.059054f, -0.053922f, -0.066079f, -0.056595f, -0.069311f,
-    -0.036783f, -0.023045f, -0.036486f, -0.048997f, -0.060046f, -0.043368f, -0.067581f, -0.056368f,
-    -0.005644f, -0.003856f, -0.029756f, -0.016788f, -0.015996f, -0.010850f, -0.045357f, -0.030258f,
-    +0.004688f, +0.013400f, +0.019577f, +0.032207f, +0.002894f, +0.012605f, +0.024420f, +0.037072f,
-    +0.019528f, +0.033149f, +0.045507f, +0.035363f, +0.048894f, +0.062224f, +0.049485f, +0.062921f,
-    +0.033619f, +0.037550f, +0.043747f, +0.057388f, +0.048962f, +0.058749f, +0.073735f, +0.067921f,
-    +0.022691f, +0.020896f, +0.034171f, +0.023641f, +0.047145f, +0.051887f, +0.037701f, +0.036911f,
-};
-static const float MIC_Y[64] = {
-    -0.020788f, -0.022237f, -0.035706f, -0.026902f, -0.048311f, -0.054389f, -0.040765f, -0.041363f,
-    -0.014093f, -0.003787f, +0.000153f, +0.008141f, -0.011671f, -0.005258f, -0.025925f, -0.021123f,
-    +0.023567f, +0.023083f, +0.008146f, +0.018074f, +0.042948f, +0.036792f, +0.018758f, +0.029860f,
-    +0.025476f, +0.045636f, +0.039074f, +0.036181f, +0.051586f, +0.064390f, +0.050328f, +0.053205f,
-    +0.035278f, +0.049210f, +0.037397f, +0.045497f, +0.058458f, +0.068031f, +0.057821f, +0.062788f,
-    +0.023247f, +0.019067f, +0.048872f, +0.032184f, +0.019997f, +0.016186f, +0.034192f, +0.032032f,
-    -0.001500f, -0.015643f, +0.007592f, +0.002186f, -0.008825f, -0.018953f, +0.008946f, -0.006518f,
-    -0.015897f, -0.029928f, -0.031509f, -0.045884f, -0.027527f, -0.040455f, -0.045479f, -0.059081f,
-};
+// 1. MK1..MK64 coordinates (MIC_X / MIC_Y)
+#include "geometry.h"
 
 // =============================================================================
 // 2. Fast Native 64-Channel Functional Beamformer (512-pt FFT + Top-4 Eigen)
@@ -56,6 +35,11 @@ static const float MIC_Y[64] = {
 #define TY_MAX 0.75f
 #define TOP_EIG 4
 
+#define PDM_HZ 3072000.0
+#define CIC_R 32     // FPGA 96 kS/s mode: 3rd-order CIC
+#define DIAG_REMOVAL 1
+
+static float g_droop[HALF_FFT]; // inverse CIC magnitude per FFT bin
 static float g_hann[NFFT];
 static float g_fft_cos[NFFT / 2];
 static float g_fft_sin[NFFT / 2];
@@ -83,6 +67,11 @@ static void init_fft_tables(void) {
         double ang = -2.0 * M_PI * i / NFFT;
         g_fft_cos[i] = (float)cos(ang);
         g_fft_sin[i] = (float)sin(ang);
+    }
+    g_droop[0] = 1.0f;
+    for (int b = 1; b < HALF_FFT; b++) {
+        double x = M_PI * (b * (double)FS_HZ / NFFT) / PDM_HZ;
+        g_droop[b] = (float)pow(CIC_R * sin(x) / sin(CIC_R * x), 3.0);
     }
     memset(g_ema_heat, 0, sizeof(g_ema_heat));
     g_fft_inited = 1;
@@ -336,14 +325,15 @@ Java_com_soniccam_app_SonicCamNative_dspProcessBytes(
 
             for (int fi = 0; fi < g_nbins; fi++) {
                 int b = g_bins[fi];
-                Xb_re[fi][m] = re[b];
-                Xb_im[fi][m] = im[b];
-                band_energy += (double)(re[b] * re[b] + im[b] * im[b]);
+                float xr = re[b] * g_droop[b], xi = im[b] * g_droop[b];
+                Xb_re[fi][m] = xr;
+                Xb_im[fi][m] = xi;
+                band_energy += (double)(xr * xr + xi * xi);
             }
             // Accumulate 64-bin overview spectrum (every 4th FFT bin across 0..48 kHz)
             for (int s = 0; s < 64; s++) {
                 int b = 1 + s * 4;
-                spec_acc[s] += sqrtf(re[b] * re[b] + im[b] * im[b]);
+                spec_acc[s] += g_droop[b] * sqrtf(re[b] * re[b] + im[b] * im[b]);
             }
         }
 
@@ -381,16 +371,31 @@ Java_com_soniccam_app_SonicCamNative_dspProcessBytes(
                 S_im[fi][m][n] *= inv_blk;
             }
         }
+        // Diagonal removal (drops per-mic self noise). S - D + max(D)*I stays PSD, so power
+        // iteration still ranks by algebraic value; max(D) is subtracted again below.
+        // ponytail: negative eigenvalues of S - D are clipped to zero.
+        float d_max = 0.0f, d_mean = 0.0f;
+#if DIAG_REMOVAL
+        for (int m = 0; m < 64; m++) {
+            d_mean += S_re[fi][m][m] / 64.0f;
+            if (S_re[fi][m][m] > d_max) d_max = S_re[fi][m][m];
+        }
+        for (int m = 0; m < 64; m++) S_re[fi][m][m] = d_max;
+#endif
+
         float eigs[TOP_EIG];
         float Ur[TOP_EIG][64], Ui[TOP_EIG][64];
         int k_rank = (valid_blks >= TOP_EIG) ? TOP_EIG : valid_blks;
         if (k_rank < 2) k_rank = 2;
         hermitian_top_eigs(S_re[fi], S_im[fi], k_rank, eigs, Ur, Ui);
 
+        for (int k = 0; k < k_rank; k++) eigs[k] -= d_max;
         float nf = 0.0f;
         for (int k = 1; k < k_rank; k++) nf += eigs[k];
-        nf = (nf / (float)(k_rank - 1)) + 1e-6f;
-        coh_list[fi] = eigs[0] / nf;
+        nf /= (float)(k_rank - 1);
+        // Coherence uses full-CSM equivalents so the sqCoh threshold keeps its meaning
+        coh_list[fi] = (eigs[0] + d_mean) / (fabsf(nf + d_mean) + 1e-6f);
+        if (nf < 0.0f) nf = 0.0f;
 
         float w_sqrt[TOP_EIG];
         for (int k = 0; k < k_rank; k++) {
@@ -413,7 +418,8 @@ Java_com_soniccam_app_SonicCamNative_dspProcessBytes(
                     br += ar[m] * ur[m] - ai[m] * ui[m];
                     bi += ar[m] * ui[m] + ai[m] * ur[m];
                 }
-                float mag2 = (br * br + bi * bi) * (w_sqrt[k] * w_sqrt[k]);
+                // *64: steering weights are 1/64, this makes them unit-norm
+                float mag2 = 64.0f * (br * br + bi * bi) * (w_sqrt[k] * w_sqrt[k]);
                 pf += mag2;
             }
             if (pf > 0.0f) {
@@ -432,12 +438,11 @@ Java_com_soniccam_app_SonicCamNative_dspProcessBytes(
     }
     float coh_ratio = coh_list[(int)(0.8f * (g_nbins - 1))];
 
-    float scale_db = 10.0f / sqrtf(bfNu);
     float db_grid[GRID_P];
     float peak_db = -999.0f;
     int best_p = 0;
     for (int p = 0; p < GRID_P; p++) {
-        float v = scale_db * log10f(power[p] + 1e-18f);
+        float v = 10.0f * log10f(power[p] + 1e-18f); // standard dB, relative (uncalibrated, not SPL)
         db_grid[p] = v;
         if (v > peak_db) { peak_db = v; best_p = p; }
     }
@@ -486,7 +491,7 @@ Java_com_soniccam_app_SonicCamNative_dspProcessBytes(
 // =============================================================================
 #define UVC_NUM_URBS 6
 #define UVC_ISO_PKTS 32
-#define UVC_MAX_JPEG (450 * 1024)
+#define UVC_MAX_JPEG (2 * 1280 * 720) // uncompressed YUY2 size: MJPEG cannot exceed it
 
 typedef struct {
     int fd;
@@ -496,11 +501,12 @@ typedef struct {
     int running;
     struct usbdevfs_urb *urbs[UVC_NUM_URBS];
     uint8_t *bufs[UVC_NUM_URBS];
-    uint8_t frame_buf[UVC_MAX_JPEG];
     int frame_len;
+    int frame_bad; // overflow or ERR: drop the whole frame
     int last_fid;
 } UvcCtx;
 
+static uint8_t g_frame_buf[UVC_MAX_JPEG]; // separate so it lands in .bss, not in the .so
 static UvcCtx g_uvc = { .fd = -1, .running = 0, .last_fid = -1 };
 
 // Standard MJPEG Huffman DHT segment (420 bytes) required by Android BitmapFactory
@@ -625,6 +631,7 @@ Java_com_soniccam_app_SonicCamNative_uvcStart(
     g_uvc.ep = epAddr;
     g_uvc.pkt_size = maxPktSize;
     g_uvc.frame_len = 0;
+    g_uvc.frame_bad = 0;
     g_uvc.last_fid = -1;
 
     size_t urb_sz = sizeof(struct usbdevfs_urb) + UVC_ISO_PKTS * sizeof(struct usbdevfs_iso_packet_desc);
@@ -652,6 +659,13 @@ Java_com_soniccam_app_SonicCamNative_uvcStart(
     LOGI("UVC started intf=%d alt=%d ep=0x%02x maxPkt=%d fmt=%d frame=%d plen=%d",
          streamIntf, altSetting, epAddr, maxPktSize, formatIndex, frameIndex, plen);
     return 0;
+}
+
+static void uvc_append(const uint8_t *data, int n) {
+    if (n <= 0 || g_uvc.frame_bad) return;
+    if (g_uvc.frame_len + n > UVC_MAX_JPEG) { g_uvc.frame_bad = 1; return; }
+    memcpy(g_frame_buf + g_uvc.frame_len, data, (size_t)n);
+    g_uvc.frame_len += n;
 }
 
 // Reap URBs until a complete MJPEG frame is ready (timeoutMs max)
@@ -683,31 +697,29 @@ Java_com_soniccam_app_SonicCamNative_uvcPollFrame(JNIEnv *env, jclass cls, jint 
                 if (hlen < 2 || hlen > alen) continue;
                 uint8_t bfh = pkt[1];
                 if (bfh & 0x40) { // ERR bit
-                    g_uvc.frame_len = 0;
+                    g_uvc.frame_bad = 1;
                     continue;
                 }
                 int fid = bfh & 0x01;
                 int eof = (bfh & 0x02) != 0;
 
                 if (g_uvc.last_fid != -1 && fid != g_uvc.last_fid) {
-                    if (g_uvc.frame_len > 1024 && result == NULL) {
-                        result = make_valid_jpeg(env, g_uvc.frame_buf, g_uvc.frame_len);
+                    if (!g_uvc.frame_bad && g_uvc.frame_len > 1024 && result == NULL) {
+                        result = make_valid_jpeg(env, g_frame_buf, g_uvc.frame_len);
                     }
                     g_uvc.frame_len = 0;
+                    g_uvc.frame_bad = 0;
                 }
                 g_uvc.last_fid = fid;
 
-                int payload = alen - hlen;
-                if (payload > 0 && g_uvc.frame_len + payload < UVC_MAX_JPEG) {
-                    memcpy(g_uvc.frame_buf + g_uvc.frame_len, pkt + hlen, (size_t)payload);
-                    g_uvc.frame_len += payload;
-                }
+                uvc_append(pkt + hlen, alen - hlen);
 
-                if (eof && g_uvc.frame_len > 1024) {
-                    if (result == NULL) {
-                        result = make_valid_jpeg(env, g_uvc.frame_buf, g_uvc.frame_len);
+                if (eof && (g_uvc.frame_bad || g_uvc.frame_len > 1024)) {
+                    if (!g_uvc.frame_bad && result == NULL) {
+                        result = make_valid_jpeg(env, g_frame_buf, g_uvc.frame_len);
                     }
                     g_uvc.frame_len = 0;
+                    g_uvc.frame_bad = 0;
                     g_uvc.last_fid = -1;
                 }
             }

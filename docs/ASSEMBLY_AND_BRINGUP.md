@@ -1,3 +1,9 @@
+android
+boards/main
+fpga
+fw
+host
+mfg/main/review
 # SonicCam-64 — Assembly, Bring-Up & Beamforming Guide
 
 **SonicCam-64** is an open-hardware, single-cable USB-C **64-channel ultrasonic acoustic camera** with a **~$100 target for electronics and optics**. The first prototype targets acoustic imaging near 40 kHz.
@@ -6,11 +12,14 @@
 
 ## 1. System Overview & Key Specifications
 
+> [!WARNING]
+> **Do not order Rev 1 boards yet.** The layout has known fab problems ([checklist](../mfg/main/FAB_CHECKLIST.md)), the LM4H microphone's ultrasonic response is uncharacterized, and the bundled `soniccam.rbf` predates the mic-pair order fix (rebuild in Quartus; the fix has not been simulated or tested on hardware).
+
 | Parameter | Specification |
 |---|---|
-| **Microphone Array** | 64× Knowles `SPH0641LM4H-1` bottom-port PDM MEMS microphones with characterized ultrasonic response |
-| **Array Topology** | 168 mm flat-to-flat octagonal **Tapered Vogel Spiral** ($\theta_n = n \cdot 137.5078^\circ$, $r_n \propto \sqrt{n}$, 140 mm acoustic aperture, >13 dB peak-to-sidelobe ratio) |
-| **Angular Resolution** | ~14° @ 10 kHz · ~7° @ 20 kHz · **~3.5° @ 40 kHz** (ultrasonic air/vacuum/corona leak detection) |
+| **Microphone Array** | 64× Knowles `SPH0641LM4H-1` bottom-port PDM MEMS microphones (ultrasonic response not characterized in the datasheet) |
+| **Array Topology** | 168 mm flat-to-flat octagonal **Tapered Vogel Spiral** ($\theta_n = n \cdot 137.5078^\circ$, $r_n \propto \sqrt{n}$, 140 mm acoustic aperture, ~8.5 dB peak-to-sidelobe, computed) |
+| **Angular Resolution** | ~11.5°×14.4° @ 10 kHz · ~5.7°×6.9° @ 20 kHz · **~2.9°×3.4° @ 40 kHz** (−3 dB width, computed, not measured) (air/vacuum/corona leak detection) |
 | **FPGA Engine** | Intel/Altera Cyclone IV E `EP4CE10E22I7N` (10,320 LEs, 414 kbit M9K RAM, 2× PLLs, EQFP-144) |
 | **Clock Distribution** | `49.152 MHz` master oscillator → FPGA → TI `CDCLVC1108PWR` clock buffer with eight `33 Ω` source-terminated branches. The starting PDM clock is `3.072 MHz`. |
 | **Host Interface** | Single **USB-C** cable through `FE1.1S` USB 2.0 high-speed hub. Port 1 streams 64-channel PCM through the `FT232HL` synchronous FIFO, port 2 connects the `RP2040` supervisor and FPGA loader, and port 3 connects the coaxial UVC camera (`J2`). |
@@ -21,6 +30,9 @@
 ---
 
 ## 2. Ordering Fabrication & Parts
+
+> [!WARNING]
+> **Do not order Rev 1 boards yet.** The layout has known fab problems ([checklist](../mfg/main/FAB_CHECKLIST.md)), the LM4H microphone's ultrasonic response is uncharacterized, and the bundled `soniccam.rbf` predates the mic-pair order fix (rebuild in Quartus; the fix has not been simulated or tested on hardware).
 
 Every orderable part in this project has a measured `.fab.json` specification beside its source file:
 
@@ -39,7 +51,7 @@ All 43 unique BOM lines (275 total components) are verified in stock with active
 
 | Qty | Designators | MPN | Description | Fab Tier | Est. Line Cost (1-board) |
 |---:|---|---|---|---|---:|
-| 64 | `MK1–MK64` | `SPH0641LM4H-1` | Knowles Ultrasonic Bottom-Port PDM MEMS Mic (to 80 kHz) | Extended | $32.14 |
+| 64 | `MK1–MK64` | `SPH0641LM4H-1` | Knowles Ultrasonic Bottom-Port PDM MEMS Mic (no ultrasonic rating in datasheet) | Extended | $32.14 |
 | 1 | `U1` | `EP4CE10E22I7N` | Intel/Altera Cyclone IV E FPGA, 10k LE, EQFP-144 | Extended | $16.39 |
 | 1 | `U7` | `FT232HL-REEL` | FTDI USB 2.0 HS to Sync FT245 FIFO (40 MB/s), LQFP-48 | Extended | $6.40 |
 | 1 | `U14` | `CDCLVC1108PWR` | TI 1:8 Low-Skew (<50 ps) CMOS Clock Buffer, TSSOP-16 | Extended | $1.74 |
@@ -74,7 +86,7 @@ All 43 unique BOM lines (275 total components) are verified in stock with active
 | **Total Core Sensor Head (PCB + Parts + Optics + Hardware)** | **Hits the ~$100 BOM target!** | **~$97–$103** |
 | *Optional:* 3-Part MJF PA12 Matte-Black Enclosure | Printed via the fab or on a home FDM printer (PLA/PETG/ASA) | ~$45 (MJF) / ~$6 (FDM) |
 
-> **Ultra-Budget Tip:** To push component cost even lower (~$45 in parts), `MK1–MK64` (`SPH0641LM4H-1`, $0.50 ea) can be swapped for MEMSensing `MSM261DDB019` (~$0.22 ea) in audio-band (≤20 kHz) builds; keep `SPH0641LM4H-1` for true 80 kHz ultrasonic leak detection.
+> **Ultra-Budget Tip:** To push component cost even lower (~$45 in parts), `MK1–MK64` (`SPH0641LM4H-1`, $0.50 ea) can be swapped for MEMSensing `MSM261DDB019` (~$0.22 ea) in audio-band (≤20 kHz) builds; for ultrasonic builds, `SPH0641LM4H-1` is uncharacterized above the audio band; `SPH0641LU4H-1` has a datasheet response to 80 kHz (check footprint, sourcing and clock sequencing first).
 
 ---
 
@@ -276,7 +288,7 @@ The linked manufacturing artifacts and check reports are generated from the curr
 
 ## 8. Feasibility and Prototype Checks
 
-The array should resolve a strong isolated ultrasonic source near 40 kHz. A uniform-weight far-field calculation using the 64 coordinates in the XML and a sound speed of 343 m/s gives a broadside main lobe of **3.0° × 3.7°** at 40 kHz, or roughly **10 × 13 cm at 2 m**. The largest response outside a 3.7° cone in a ±45° scan is about **−8.5 dB**. A 36–44 kHz power average improves this to about −8.9 dB in that idealized calculation. Weak secondary sources may be masked by stronger ones. Use spherical steering at short working distances and measure source localization, usable dynamic range and acoustic sensitivity before comparing the camera to commercial units.
+The array should resolve a strong isolated ultrasonic source near 40 kHz. A uniform-weight far-field calculation using the 64 coordinates in the XML and a sound speed of 343 m/s gives a broadside −3 dB main lobe of **2.9° × 3.4°** at 40 kHz (computed, not measured), or roughly **10 × 12 cm at 2 m**. The largest response outside a 3.7° cone in a ±45° scan is about **−8.5 dB**. A 36–44 kHz power average improves this to about −8.9 dB in that idealized calculation. Weak secondary sources may be masked by stronger ones. Use spherical steering at short working distances and measure source localization, usable dynamic range and acoustic sensitivity before comparing the camera to commercial units.
 
 - **Acoustic path.** The 64 baffle throats and the Acoular XML coordinates align with the 0.60 mm PCB bores using the camera bore and mounting holes as the mechanical datum. The 1.6 mm PCB bore and 5 mm baffle will affect each microphone's amplitude and phase. Compare bare PCB, baffle and baffle with gasket using the same swept ultrasonic source. Characterize at least the 36–42 kHz band across all channels. The microphone's specified audio-band SNR and sensitivity matching apply under different test conditions. [Knowles mic datasheet](https://media.digikey.com/pdf/Data%20Sheets/Knowles%20Acoustics%20PDFs/SPH0641LM4H-1.pdf), [Knowles acoustic-path design guide](https://www.knowles.com/docs/default-source/default-document-library/sisonic-design-guide.pdf)
 - **PDM timing.** At 50% duty cycle, 3.072 MHz gives a 162.8 ns half-period and about 63 ns of gross margin against the 100 ns datasheet data-valid limit. At 4.8 MHz the corresponding margin falls to about 4 ns before PCB flight time, loading, duty-cycle error and FPGA setup are included. Scope near and far microphone clock/data pairs and close FPGA input timing before increasing the PDM rate. [Knowles mic datasheet](https://media.digikey.com/pdf/Data%20Sheets/Knowles%20Acoustics%20PDFs/SPH0641LM4H-1.pdf), [TI fanout buffer datasheet](https://www.ti.com/lit/ds/symlink/cdclvc1108.pdf)

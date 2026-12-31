@@ -19,24 +19,33 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 os.environ.setdefault("MKL_NUM_THREADS", "1")
 
 import argparse
+import base64
+import hmac
 import json
 import math
+import queue
+import secrets
 import threading
 import time
 import urllib.parse
 from http import HTTPStatus
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import cv2
 import numpy as np
-from pyftdi.ftdi import Ftdi
 
-from soniccam_bringup import FRAME_LEN, load_mic_coords, parse_frames, rp2040_exec
+import dsp
+import extras
+from soniccam_bringup import FRAME_LEN, parse_frames
+from soniccam_link import rp2040_exec
 
 ROOT = Path(__file__).resolve().parent.parent
 CALIB_PATH = ROOT / "host" / "calibration.json"
 CLIP_PATH = Path("/tmp/soniccam_calib_clip.npz")
+SURVEY_PATH = ROOT / "host" / "survey.json"
+SURVEY_MAX = 200
 
 FS = 96000.0
 NFFT = 512
@@ -47,6 +56,11 @@ TX_MAX = 1.05
 TY_MAX = 0.78
 GRID_NX = 56
 GRID_NY = 42
+GRID_TX = np.linspace(-TX_MAX, TX_MAX, GRID_NX)
+GRID_TY = np.linspace(TY_MAX, -TY_MAX, GRID_NY)
+MAX_STEER_BINS = 96  # precomputed per band (~115 MB at most)
+TOP_BINS = 32        # strongest of those beamformed each update
+REC_MAX = int(10 * FS)  # ponytail: raw recording held in RAM, 10 s cap
 
 COLORMAPS = {
     "inferno": cv2.COLORMAP_INFERNO,
@@ -78,14 +92,23 @@ M_GRID_TO_TAN = grid_to_tangent_matrix()
 
 
 class SonicCamEngine:
-    def __init__(self, camera_dev="/dev/video0", rp_port="/dev/ttyACM0", ftdi_url="ftdi://0x0403:0x6014/1"):
+    def __init__(self, camera_dev="/dev/video0", rp_port="/dev/ttyACM0", ftdi_url="ftdi://0x0403:0x6014/1", replay=None):
+        self.replay = dsp.load_recording(replay) if replay else None
+        if self.replay and float(self.replay["fs"]) != FS:
+            raise ValueError("replay needs a 96 kS/s recording")
+        self.rp_lock = threading.Lock()
+        self.last_csm = None      # (S, freqs) of the latest update, for auto-focus / CLEAN-SC
+        self.sources = []         # CLEAN-SC result
+        self.sources_t = 0.0
+        self.rec = None           # raw PCM chunks while recording
+        self.rec_path = ""
         self.camera_dev = camera_dev
         self.rp_port = rp_port
         self.ftdi_url = ftdi_url
         self.running = True
 
-        self.coords = load_mic_coords()
-        self.c_ms = 345.0
+        self.coords = self.replay["coords"] if self.replay else dsp.load_mic_coords()
+        self.c_ms = float(self.replay["c_ms"]) if self.replay else 345.0
         self.temp_c = None
         self.rh_pct = None
 
@@ -139,6 +162,24 @@ class SonicCamEngine:
         self.calib_points = []
         self._load_calibration()
 
+        self.frozen = False
+        self.integrate = "off"     # off | max | avg
+        self._acc, self._acc_n = None, 0
+        self.grade_ref_db = 80.0   # "medium" threshold at 1 m; uncalibrated knob
+        self.peak_db = 0.0
+        self.listen_aim = None     # (tx, ty); None follows the peak
+        self.listeners = set()
+        self._listen = extras.Listen()
+        self.last_pcm = None
+        self.last_pcm_t = None
+        self.dead_pcm, self.clip_mics, self.dead_fpga = [], [], []
+        self.seq_gaps, self.overruns = 0, 0
+        try:
+            self.survey = json.loads(SURVEY_PATH.read_text()) if SURVEY_PATH.exists() else []
+        except (OSError, ValueError) as e:
+            SURVEY_PATH.rename(SURVEY_PATH.with_suffix(".bad"))  # keep it, never overwrite
+            self.survey, self.last_err = [], f"Unreadable survey moved aside: {e}"
+
         self.track_active = False
         self.auto_collect = False
         self.track_box = None
@@ -173,40 +214,104 @@ class SonicCamEngine:
         bins = np.where((FREQS_ALL >= flo) & (FREQS_ALL <= fhi))[0]
         if len(bins) == 0:
             bins = np.array([int(np.argmin(np.abs(FREQS_ALL - flo)))])
-        if len(bins) > 20:
-            bins = bins[np.linspace(0, len(bins) - 1, 20, dtype=int)]
-        freqs_hz = FREQS_ALL[bins]
-
-        tx = np.linspace(-TX_MAX, TX_MAX, GRID_NX)
-        ty = np.linspace(TY_MAX, -TY_MAX, GRID_NY)
-        TX, TY = np.meshgrid(tx, ty)
-        G = np.stack([TX.ravel() * z, TY.ravel() * z, np.full(TX.size, z)], axis=1)
-        dists = np.linalg.norm(G[:, None, :] - self.coords[None, :, :], axis=2)
-        rel_d = dists - np.linalg.norm(G, axis=1, keepdims=True)
-        # Steering vector w_m = e^{-j k rel_d}; store conj(w_m) = e^{+j k rel_d} contiguous for fast matmul!
-        A_conj = np.exp(+1j * (2.0 * math.pi * freqs_hz[:, None, None] / c_ms) * rel_d[None, :, :]) / 64.0
+        if len(bins) > MAX_STEER_BINS:
+            bins = bins[np.linspace(0, len(bins) - 1, MAX_STEER_BINS, dtype=int)]
+        self._A_conj = dsp.steering(self.coords, dsp.grid(GRID_TX, GRID_TY, z), FREQS_ALL[bins], c_ms)
         self._bins = bins
-        self._A_conj = np.ascontiguousarray(A_conj.astype(np.complex64))
+
+    def _rp(self, expr):
+        with self.rp_lock:
+            return rp2040_exec(expr, self.rp_port)
+
+    def _apply_sht(self, sht):
+        if not sht.get("ok"):
+            return
+        with self.lock:
+            c = float(sht["c_ms"])
+            if abs(c - self.c_ms) > 0.2:
+                self._steering_dirty = True
+            self.c_ms = c
+            self.temp_c = float(sht["temp_c"])
+            self.rh_pct = float(sht["rh_pct"])
+
+    def _apply_status(self, st):
+        fpga = st.get("fpga", {})
+        self.dead_fpga = fpga.get("mics", {}).get("dead_mics", [])
+        self.overruns = int(str(fpga.get("overrun_cnt", 0)), 0)
+        self._apply_sht(st.get("sht40", {}))
+
+    def _sht_loop(self):
+        while self.running:
+            time.sleep(30.0)
+            try:
+                if self.running:
+                    self._apply_status(self._rp("main.get_status()"))
+            except Exception as e:
+                self.last_err = f"SHT40 refresh: {e}"
+
+    def auto_focus(self):
+        last = self.last_csm
+        if last is None:
+            return {"ok": False, "error": "No acoustic data yet"}
+        S, freqs = last  # ordered weakest to strongest; the 8 strongest keep the sweep near 1 s
+        z = dsp.auto_focus(S[-8:], freqs[-8:], self.coords, self.c_ms, GRID_TX, GRID_TY)
+        self.update_config({"z_dist": z})
+        return {"ok": True, "z_dist": round(z, 2)}
+
+    def analyse(self):
+        """CLEAN-SC on the latest (frozen) CSM; markers stay on the video for 8 s."""
+        last = self.last_csm
+        if last is None:
+            return {"ok": False, "error": "No acoustic data yet"}
+        S, freqs = last
+        A = dsp.steering(self.coords, dsp.grid(GRID_TX, GRID_TY, self.z_dist), freqs, self.c_ms)
+        q = dsp.clean_sc(S, A)
+        found = []
+        # merge neighbouring grid cells, strongest first, down to -15 dB
+        for j in np.argsort(q)[::-1]:
+            if q[j] <= 0 or q[j] < q.max() * 0.03 or len(found) >= 5:
+                break
+            iy, ix = divmod(int(j), GRID_NX)
+            if all(abs(iy - f["iy"]) > 2 or abs(ix - f["ix"]) > 2 for f in found):
+                tx, ty = float(GRID_TX[ix]), float(GRID_TY[iy])
+                found.append({"iy": iy, "ix": ix, "tx": tx, "ty": ty,
+                              "ang_x": round(math.degrees(math.atan(tx)), 1),
+                              "ang_y": round(math.degrees(math.atan(ty)), 1),
+                              "level_db": round(float(10 * np.log10(q[j] / q.max())), 1)})
+        with self.lock:
+            self.sources, self.sources_t = found, time.perf_counter()
+        return {"ok": True, "sources": found}
+
+    def toggle_raw_record(self):
+        with self.lock:
+            if self.rec is None:
+                self.rec = []
+                return {"ok": True, "recording": True}
+            chunks, self.rec = self.rec, None
+        if not chunks:
+            return {"ok": False, "recording": False, "error": "No data captured"}
+        path = f"/tmp/soniccam_raw_{time.strftime('%Y%m%d_%H%M%S')}.npz"
+        dsp.save_recording(path, np.concatenate(chunks)[:REC_MAX], FS, self.c_ms, self.gain_shift, self.coords)
+        self.rec_path = path
+        return {"ok": True, "recording": False, "path": path}
 
     def start(self):
-        try:
-            st = rp2040_exec("main.get_status()", self.rp_port)
-            if not st.get("conf_done") or st.get("fpga", {}).get("magic") != "0x5C64":
-                print("[init] FPGA not configured, loading soniccam.rbf via RP2040...")
-                rp2040_exec("main.load_fpga()", self.rp_port)
-                st = rp2040_exec("main.get_status()", self.rp_port)
-            sht = st.get("sht40", {})
-            if sht.get("ok"):
-                self.c_ms = float(sht["c_ms"])
-                self.temp_c = float(sht["temp_c"])
-                self.rh_pct = float(sht["rh_pct"])
-            print(
-                f"[init] RP2040/FPGA ready | T={self.temp_c} C, RH={self.rh_pct}%, "
-                f"c={self.c_ms:.2f} m/s, mics={st.get('fpga',{}).get('mics',{}).get('alive_count')}/64"
-            )
-        except Exception as e:
-            self.last_err = f"RP2040 init error: {e}"
-            print(f"[init] {self.last_err}")
+        if not self.replay:
+            try:
+                st = self._rp("main.get_status()")
+                if not st.get("conf_done") or st.get("fpga", {}).get("magic") != "0x5C64":
+                    print("[init] FPGA not configured, loading soniccam.rbf via RP2040...")
+                    self._rp("main.load_fpga()")
+                    st = self._rp("main.get_status()")
+                self._apply_status(st)
+                print(
+                    f"[init] RP2040/FPGA ready | T={self.temp_c} C, RH={self.rh_pct}%, "
+                    f"c={self.c_ms:.2f} m/s, mics={st.get('fpga',{}).get('mics',{}).get('alive_count')}/64"
+                )
+            except Exception as e:
+                self.last_err = f"RP2040 init error: {e}"
+                print(f"[init] {self.last_err}")
+            threading.Thread(target=self._sht_loop, daemon=True).start()
 
         self._rebuild_steering()
         self.t_cam = threading.Thread(target=self._camera_loop, daemon=True)
@@ -217,7 +322,8 @@ class SonicCamEngine:
     def stop(self):
         self.running = False
         try:
-            rp2040_exec("main.handle_cmd('stream_stop')", self.rp_port)
+            if not self.replay:
+                self._rp("main.handle_cmd('stream_stop')")
         except Exception:
             pass
 
@@ -239,6 +345,9 @@ class SonicCamEngine:
         cap.set(cv2.CAP_PROP_FPS, 30)
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         if not cap.isOpened():
+            if self.replay:
+                with self.lock:
+                    self.latest_frame = np.zeros((720, 1280, 3), dtype=np.uint8)
             self.last_err = f"Failed to open camera {self.camera_dev}"
             print(f"[cam] {self.last_err}")
             return
@@ -258,7 +367,8 @@ class SonicCamEngine:
 
             with self.lock:
                 self.frame_w, self.frame_h = w, h
-                self.latest_frame = frame
+                if not self.frozen:
+                    self.latest_frame = frame
                 self.cam_fps = 0.85 * self.cam_fps + 0.15 * (1.0 / dt)
                 if self.track_active and self.track_template is not None and self.track_box is not None:
                     self._update_tracker_locked(frame)
@@ -307,10 +417,13 @@ class SonicCamEngine:
                     if len(self.calib_points) >= 4:
                         self._fit_calibration_locked(save=False)
 
-    def _acoustic_loop(self):
+    def _ftdi_chunks(self):
+        """Yield ~32 ms PCM chunks from the FT232H."""
+        from pyftdi.ftdi import Ftdi
+
         ftdi = None
         try:
-            rp2040_exec(f"main.handle_cmd('stream_start 0 {self.gain_shift}')", self.rp_port)
+            self._rp(f"main.handle_cmd('stream_start 0 {self.gain_shift}')")
             ftdi = Ftdi()
             ftdi.open_from_url(self.ftdi_url)
             ftdi.set_bitmode(0xFF, Ftdi.BitMode.RESET)
@@ -321,126 +434,22 @@ class SonicCamEngine:
             ftdi.purge_buffers()
             time.sleep(0.06)
             ftdi.purge_buffers()
-            self.acoustic_ok = True
-        except Exception as e:
-            self.last_err = f"FT232HL open error: {e}"
-            print(f"[audio] {self.last_err}")
-            return
-
-        win = np.hanning(NFFT).astype(np.float32)[:, None]
-        target_bytes = FRAME_LEN * NFFT * 6  # ~32 ms capture window
-        t_prev = time.perf_counter()
-
-        try:
+            target_bytes = FRAME_LEN * NFFT * 6
             while self.running:
-                if self._steering_dirty:
-                    self._rebuild_steering()
-
                 raw = bytearray()
                 t0 = time.perf_counter()
                 while len(raw) < target_bytes and self.running and (time.perf_counter() - t0) < 0.25:
                     d = ftdi.read_data_bytes(65536, attempt=1)
                     if d:
                         raw.extend(d)
-                if len(raw) < FRAME_LEN * (NFFT + 4):
-                    continue
-
-                _, pcm, _ = parse_frames(bytes(raw))
-                if len(pcm) < NFFT:
-                    continue
-
-                n_blk = min(len(pcm) // NFFT, 8)
-                x = pcm[: n_blk * NFFT].astype(np.float32)
-                x -= np.mean(x, axis=0, keepdims=True)
-                X_full = np.fft.rfft(x.reshape(n_blk, NFFT, 64) * win[None, :, :], axis=1)
-
-                mag_all = np.mean(np.abs(X_full), axis=(0, 2))
-                spec_idx = np.linspace(1, len(mag_all) - 1, 96, dtype=int)
-                spec_db = (20.0 * np.log10(mag_all[spec_idx] + 1e-6)).tolist()
-
-                bins = self._bins
-                A_conj = self._A_conj
-                Xb = X_full[:, bins, :]  # (B, F, 64)
-                band_level_db = float(20.0 * np.log10(np.sqrt(np.mean(np.abs(Xb) ** 2)) + 1e-6))
-
-                # Hermitian cross-spectral matrix S[f, m, n]
-                S = np.einsum("bfm,bfn->fmn", Xb, np.conj(Xb)) / n_blk
-
-                with self.lock:
-                    nu = self.bf_nu
-                    dr = self.dr_db
-                    sq_coh = self.squelch_coh
-                    sq_db = self.squelch_db
-                    ema = self.smooth_alpha
-
-                # Eigen-cleaned Functional Beamforming (Dougherty 2014):
-                # Note: S is formed from n_blk snapshots -> rank <= n_blk (typically 6-8),
-                # so the (64 - n_blk) smallest eigenvalues are identically 0!
-                # The true noise floor is the mean of the non-zero non-dominant eigenvalues (2..n_blk).
-                eig_w, U = np.linalg.eigh(S)  # ascending eigenvalues (F, 64)
-                k_rank = max(3, min(n_blk, 8))
-                noise_eigs = eig_w[:, -k_rank:-1]  # (F, k_rank-1) non-zero noise eigenvalues
-                noise_floor = np.maximum(np.mean(noise_eigs, axis=1, keepdims=True), 1e-6)
-                coh_per_bin = eig_w[:, -1] / noise_floor[:, 0]
-                # Top-quartile coherence across band (catches both broadband & narrowband ultrasonic leaks)
-                coherence_ratio = float(np.percentile(coh_per_bin, 80))
-
-                w_clean = np.maximum(eig_w - 0.85 * noise_floor, 0.0)
-                if nu <= 1.05:
-                    U_top = U[:, :, -k_rank:]
-                    wp_top = np.sqrt(w_clean[:, -k_rank:])[:, None, :]
-                    B = np.matmul(A_conj, U_top * wp_top)
-                    power = np.sum(B.real * B.real + B.imag * B.imag, axis=(0, 2))
-                else:
-                    w_pow = np.power(w_clean, 1.0 / nu)
-                    U_top = U[:, :, -k_rank:]
-                    wp_top = np.sqrt(w_pow[:, -k_rank:])[:, None, :]
-                    B = np.matmul(A_conj, U_top * wp_top)  # (F, P, k_rank)
-                    pf = np.sum(B.real * B.real + B.imag * B.imag, axis=2)  # (F, P)
-                    power = np.sum(np.power(np.maximum(pf, 0.0), nu), axis=0)
-
-                # Convert back to equivalent acoustic dB (divide Functional dB exponent back by ~sqrt(nu) for natural DR)
-                db = (10.0 / max(1.0, math.sqrt(nu))) * np.log10(np.maximum(power, 1e-18))
-                peak_db = float(np.max(db))
-                med_db = float(np.median(db))
-                snr_db = peak_db - med_db
-                db_grid = db.reshape(GRID_NY, GRID_NX)
-
-                # Sub-pixel peak refinement
-                iy, ix = np.unravel_index(int(np.argmax(db_grid)), db_grid.shape)
-                dx = dy = 0.0
-                if 0 < ix < GRID_NX - 1:
-                    denom = db_grid[iy, ix - 1] - 2 * db_grid[iy, ix] + db_grid[iy, ix + 1]
-                    if abs(denom) > 1e-6:
-                        dx = float(np.clip(0.5 * (db_grid[iy, ix - 1] - db_grid[iy, ix + 1]) / denom, -0.5, 0.5))
-                if 0 < iy < GRID_NY - 1:
-                    denom = db_grid[iy - 1, ix] - 2 * db_grid[iy, ix] + db_grid[iy + 1, ix]
-                    if abs(denom) > 1e-6:
-                        dy = float(np.clip(0.5 * (db_grid[iy - 1, ix] - db_grid[iy + 1, ix]) / denom, -0.5, 0.5))
-                pt_tan = M_GRID_TO_TAN @ np.array([ix + dx, iy + dy, 1.0])
-
-                # Smooth dual-stage Noise Squelch Gate (coherence ratio AND band level):
-                # In a silent room, gate -> 0.0 so the video stays 100% spotless!
-                g_coh = float(np.clip((coherence_ratio - sq_coh) / max(sq_coh * 0.6, 1.0), 0.0, 1.0))
-                g_lvl = float(np.clip((band_level_db - sq_db) / 6.0, 0.0, 1.0))
-                gate = g_coh * g_lvl
-
-                norm_raw = np.clip((db_grid - (peak_db - dr)) / max(dr, 1.0), 0.0, 1.0).astype(np.float32) * gate
-
-                now = time.perf_counter()
-                dt = max(now - t_prev, 1e-3)
-                t_prev = now
-
-                with self.lock:
-                    self.latest_heat_grid = (1.0 - ema) * self.latest_heat_grid + ema * norm_raw
-                    self.peak_tx = float(pt_tan[0])
-                    self.peak_ty = float(pt_tan[1])
-                    self.peak_snr_db = snr_db
-                    self.band_level_db = band_level_db
-                    self.coherence_ratio = coherence_ratio
-                    self.gate_gain = gate
-                    self.spectrum_db = [round(v, 1) for v in spec_db]
-                    self.acoustic_fps = 0.85 * self.acoustic_fps + 0.15 * (1.0 / dt)
+                if len(raw) >= FRAME_LEN * (NFFT + 4):
+                    seqs, pcm, _ = parse_frames(bytes(raw))
+                    # within one read only: a frame split across reads is expected
+                    self.seq_gaps += int(np.sum((np.diff(seqs.astype(np.int32)) & 0xFFFF) != 1))
+                    yield pcm
+        except Exception as e:
+            self.last_err = f"FT232HL error: {e}"
+            print(f"[audio] {self.last_err}")
         finally:
             if ftdi is not None:
                 try:
@@ -449,9 +458,201 @@ class SonicCamEngine:
                 except Exception:
                     pass
             try:
-                rp2040_exec("main.handle_cmd('stream_stop')", self.rp_port)
+                self._rp("main.handle_cmd('stream_stop')")
             except Exception:
                 pass
+
+    def _replay_chunks(self):
+        pcm, step = self.replay["pcm"], NFFT * 6
+        due = time.perf_counter()
+        while self.running:
+            for i in range(0, len(pcm) - NFFT + 1, step):
+                if not self.running:
+                    return
+                yield pcm[i : i + step]
+                due = max(due + len(pcm[i : i + step]) / FS, time.perf_counter() - 0.2)
+                time.sleep(max(0.0, due - time.perf_counter()))
+
+    def _acoustic_loop(self):
+        t_prev = time.perf_counter()
+        for pcm in self._replay_chunks() if self.replay else self._ftdi_chunks():
+            if len(pcm) < NFFT:
+                continue
+            self.acoustic_ok = True
+            if self._steering_dirty:
+                self._rebuild_steering()
+                self._acc = None
+            self.last_pcm, self.last_pcm_t = np.array(pcm), time.perf_counter()
+            self.dead_pcm, self.clip_mics = extras.channel_health(pcm)
+            self._feed_listeners(pcm)
+            with self.lock:
+                if self.rec is not None and sum(map(len, self.rec)) < REC_MAX:
+                    self.rec.append(np.array(pcm))
+                nu = self.bf_nu
+                dr = self.dr_db
+                sq_coh = self.squelch_coh
+                sq_db = self.squelch_db
+                ema = self.smooth_alpha
+                frozen, integrate = self.frozen, self.integrate
+
+            if frozen:
+                continue
+
+            X_full = dsp.snapshots(pcm, NFFT)
+            n_blk = len(X_full)
+            mag_all = np.mean(np.abs(X_full), axis=(0, 2))
+            spec_idx = np.linspace(1, len(mag_all) - 1, 96, dtype=int)
+            spec_db = (20.0 * np.log10(mag_all[spec_idx] + 1e-6)).tolist()
+
+            bins, A_conj = self._bins, self._A_conj
+            Xb = X_full[:, bins, :]
+            # squelch level stays uncompensated so squelch_db keeps its meaning
+            band_level_db = float(20.0 * np.log10(np.sqrt(np.mean(np.abs(Xb) ** 2)) + 1e-6))
+            Xb = Xb * dsp.droop_gain(FREQS_ALL[bins])[None, :, None].astype(np.float32)
+            energy = np.sum(np.abs(Xb) ** 2, axis=(0, 2))
+            top = np.argsort(energy)[-TOP_BINS:]
+            S = dsp.csm(Xb[:, top, :])
+            self.last_csm = (S, FREQS_ALL[bins][top])
+
+            # Coherence gate on the raw CSM: dominant eigenvalue over the mean of the next few
+            eig_w = np.linalg.eigvalsh(S)
+            k_rank = max(3, min(n_blk, 8))
+            noise_floor = np.maximum(np.mean(eig_w[:, -k_rank:-1], axis=1), 1e-6)
+            coherence_ratio = float(np.percentile(eig_w[:, -1] / noise_floor, 80))
+
+            power = dsp.beamform(S, A_conj, max(nu, 1.0), bins=top)
+            if integrate != "off":
+                if self._acc is None:
+                    self._acc, self._acc_n = power, 1
+                elif integrate == "max":
+                    self._acc = np.maximum(self._acc, power)
+                else:
+                    self._acc_n += 1
+                    self._acc = self._acc + (power - self._acc) / self._acc_n
+                power = self._acc
+
+            # Standard functional-beamforming level (uncalibrated, not SPL)
+            db = 10.0 * np.log10(np.maximum(power, 1e-18))
+            # standard dB spreads by ~nu; widen the window so the dr slider looks as before
+            dr = dr * max(1.0, math.sqrt(nu))
+            peak_db = float(np.max(db))
+            med_db = float(np.median(db))
+            snr_db = peak_db - med_db
+            db_grid = db.reshape(GRID_NY, GRID_NX)
+
+            # Sub-pixel peak refinement
+            iy, ix = np.unravel_index(int(np.argmax(db_grid)), db_grid.shape)
+            dx = dy = 0.0
+            if 0 < ix < GRID_NX - 1:
+                denom = db_grid[iy, ix - 1] - 2 * db_grid[iy, ix] + db_grid[iy, ix + 1]
+                if abs(denom) > 1e-6:
+                    dx = float(np.clip(0.5 * (db_grid[iy, ix - 1] - db_grid[iy, ix + 1]) / denom, -0.5, 0.5))
+            if 0 < iy < GRID_NY - 1:
+                denom = db_grid[iy - 1, ix] - 2 * db_grid[iy, ix] + db_grid[iy + 1, ix]
+                if abs(denom) > 1e-6:
+                    dy = float(np.clip(0.5 * (db_grid[iy - 1, ix] - db_grid[iy + 1, ix]) / denom, -0.5, 0.5))
+            pt_tan = M_GRID_TO_TAN @ np.array([ix + dx, iy + dy, 1.0])
+
+            # Smooth dual-stage Noise Squelch Gate (coherence ratio AND band level):
+            # In a silent room, gate -> 0.0 so the video stays 100% spotless!
+            g_coh = float(np.clip((coherence_ratio - sq_coh) / max(sq_coh * 0.6, 1.0), 0.0, 1.0))
+            g_lvl = float(np.clip((band_level_db - sq_db) / 6.0, 0.0, 1.0))
+            # hunting a weak steady source: show the integrated map ungated
+            gate = 1.0 if integrate != "off" else g_coh * g_lvl
+
+            norm_raw = np.clip((db_grid - (peak_db - dr)) / max(dr, 1.0), 0.0, 1.0).astype(np.float32) * gate
+
+            now = time.perf_counter()
+            dt = max(now - t_prev, 1e-3)
+            t_prev = now
+
+            with self.lock:
+                self.latest_heat_grid = (1.0 - ema) * self.latest_heat_grid + ema * norm_raw
+                self.peak_tx = float(pt_tan[0])
+                self.peak_ty = float(pt_tan[1])
+                self.peak_snr_db = snr_db
+                self.peak_db = peak_db
+                self.band_level_db = band_level_db
+                self.coherence_ratio = coherence_ratio
+                self.gate_gain = gate
+                self.spectrum_db = [round(v, 1) for v in spec_db]
+                self.acoustic_fps = 0.85 * self.acoustic_fps + 0.15 * (1.0 / dt)
+
+    def _feed_listeners(self, pcm):
+        if not self.listeners:
+            return
+        with self.lock:
+            tx, ty = self.listen_aim or (self.peak_tx, self.peak_ty)
+            z, c, lo, hi = self.z_dist, self.c_ms, self.f_lo, self.f_hi
+        data = self._listen.block(pcm, self.coords, np.array([tx * z, ty * z, z]), c, lo, hi)
+        for q in list(self.listeners):
+            if q.full():  # slow client: drop the oldest, stay near real time
+                try:
+                    q.get_nowait()
+                except queue.Empty:
+                    pass
+            q.put_nowait(data)
+
+    def set_listen_aim(self, body):
+        u, v = _finite(body.get("u")), _finite(body.get("v"))
+        with self.lock:
+            if u is None or v is None:
+                self.listen_aim = None
+                return {"ok": True, "aim": None}
+            t = np.linalg.solve(self.H_tan_to_px, [u * self.frame_w, v * self.frame_h, 1.0])
+            self.listen_aim = (float(np.clip(t[0] / t[2], -TX_MAX, TX_MAX)), float(np.clip(t[1] / t[2], -TY_MAX, TY_MAX)))
+            return {"ok": True, "aim": [round(math.degrees(math.atan(a)), 1) for a in self.listen_aim]}
+
+    def auto_band(self):
+        if self.last_pcm is None or len(self.last_pcm) < NFFT:
+            return {"ok": False, "error": "No acoustic data yet"}
+        lo, hi = extras.auto_band(self.last_pcm)
+        self.update_config({"f_lo": lo, "f_hi": hi})
+        return {"ok": True, "f_lo": lo, "f_hi": hi}
+
+    def grade(self):
+        """(level at 1 m, grade) of the current peak, or (None, None) when nothing is above the gate."""
+        if self.gate_gain < 0.5:
+            return None, None
+        level, g = extras.leak_grade(self.peak_db, self.z_dist, self.gain_shift, self.grade_ref_db)
+        return round(level, 1), g
+
+    def health(self):
+        age = None if self.last_pcm_t is None else time.perf_counter() - self.last_pcm_t
+        dead = sorted(set(self.dead_pcm) | set(self.dead_fpga))
+        return {"dead": dead, "clip": self.clip_mics, "gaps": self.seq_gaps, "overruns": self.overruns,
+                "temp_c": self.temp_c, "mics_xy": self.coords[:, :2].tolist(),
+                "hints": extras.hints(dead, self.clip_mics, self.seq_gaps, self.overruns, self.temp_c,
+                                      self.cam_ok, age, self.last_err, replay=bool(self.replay))}
+
+    def _save_survey(self):
+        tmp = SURVEY_PATH.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.survey))
+        tmp.replace(SURVEY_PATH)
+
+    def survey_add(self, body):
+        jpg = self.render_jpeg()
+        with self.lock:
+            if len(self.survey) >= SURVEY_MAX:
+                return {"ok": False, "error": "Survey full: export it, then clear"}
+            level, g = self.grade()
+            entry = {k: str(body.get(k, ""))[:500] for k in ("label", "location", "note")}
+            entry.update(
+                time=time.strftime("%Y-%m-%d %H:%M:%S"), grade=g or "none",
+                level_1m_db="" if level is None else level, f_lo=self.f_lo, f_hi=self.f_hi,
+                ang_x=round(math.degrees(math.atan(self.peak_tx)), 1), ang_y=round(math.degrees(math.atan(self.peak_ty)), 1),
+                z_m=round(self.z_dist, 2), temp_c="" if self.temp_c is None else self.temp_c,
+                spectrum=self.spectrum_db, jpg=base64.b64encode(jpg).decode(),
+            )
+            self.survey.append(entry)
+            self._save_survey()
+            return {"ok": True, "count": len(self.survey)}
+
+    def survey_clear(self):
+        with self.lock:
+            self.survey = []
+            self._save_survey()
+            return {"ok": True, "count": 0}
 
     def _project_tan(self, tx, ty, H):
         v = H @ np.array([tx, ty, 1.0], dtype=np.float64)
@@ -484,6 +685,8 @@ class SonicCamEngine:
             calibrated = self.calibrated
             rec = self.recording_clip
             rec_n = len(self._clip_frames)
+            sources = list(self.sources) if time.perf_counter() - self.sources_t < 8.0 else []
+            status = " ".join(s for s, on in (("FROZEN", self.frozen), (f"INTEGRATING ({self.integrate})", self.integrate != "off")) if on)
 
         # 1. Warp feathered acoustic heatmap onto camera frame
         if show_heat and float(np.max(heat_norm)) > 0.02:
@@ -530,6 +733,16 @@ class SonicCamEngine:
                     txt = f"({math.degrees(math.atan(ptx)):+.1f},{math.degrees(math.atan(pty)):+.1f})deg | {lvl:.0f}dB | coh {coh:.1f}x"
                     cv2.putText(disp, txt, (px + 18, py - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 3, cv2.LINE_AA)
                     cv2.putText(disp, txt, (px + 18, py - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.55, col, 1, cv2.LINE_AA)
+
+        for n, src in enumerate(sources, 1):
+            p = self._project_tan(src["tx"], src["ty"], H)
+            if p is not None and -20 <= p[0] <= w + 20 and -20 <= p[1] <= h + 20:
+                q = (int(p[0]), int(p[1]))
+                cv2.drawMarker(disp, q, (255, 255, 255), cv2.MARKER_DIAMOND, 20, 2)
+                cv2.putText(disp, f"{n}: {src['level_db']:.0f} dB", (q[0] + 12, q[1] + 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
+
+        if status:
+            cv2.putText(disp, status, (20, h - 20), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 200, 255), 2, cv2.LINE_AA)
 
         if rec:
             cv2.circle(disp, (30, 34), 10, (0, 0, 255), -1)
@@ -663,6 +876,9 @@ class SonicCamEngine:
                 "track_active": self.track_active, "track_score": round(self.track_score, 2),
                 "recording_clip": self.recording_clip, "clip_frames": len(self._clip_frames) if self.recording_clip else self.last_clip_count,
                 "spectrum_db": self.spectrum_db, "last_err": self.last_err,
+                "raw_recording": self.rec is not None, "raw_path": self.rec_path,
+                "frozen": self.frozen, "integrate": self.integrate, "grade_ref_db": self.grade_ref_db,
+                "level_1m_db": self.grade()[0], "grade": self.grade()[1], "survey_count": len(self.survey),
             }
 
     def update_config(self, cfg):
@@ -670,11 +886,17 @@ class SonicCamEngine:
             dirty = False
             for k in ("f_lo", "f_hi", "z_dist"):
                 if k in cfg:
-                    setattr(self, k, float(cfg[k]))
-                    dirty = True
-            for k in ("dr_db", "bf_nu", "squelch_coh", "squelch_db", "smooth_alpha", "opacity"):
-                if k in cfg:
-                    setattr(self, k, float(cfg[k]))
+                    v = _finite(cfg[k])
+                    if v is not None and (k != "z_dist" or v > 0.05):
+                        setattr(self, k, v)
+                        dirty = True
+            if "frozen" in cfg:
+                self.frozen = bool(cfg["frozen"])
+            if cfg.get("integrate") in ("off", "max", "avg"):
+                self.integrate, self._acc = cfg["integrate"], None
+            for k in ("dr_db", "bf_nu", "squelch_coh", "squelch_db", "smooth_alpha", "opacity", "grade_ref_db"):
+                if k in cfg and _finite(cfg[k]) is not None:
+                    setattr(self, k, _finite(cfg[k]))
             if "colormap" in cfg and cfg["colormap"] in COLORMAPS:
                 self.colormap = cfg["colormap"]
             for k in ("show_fov_rect", "show_crosshair", "show_heatmap", "auto_collect"):
@@ -684,8 +906,8 @@ class SonicCamEngine:
                 self.track_active = False
                 self.auto_collect = False
                 self.track_box = None
-            if "cam_rotate" in cfg:
-                self.cam_rotate = int(cfg["cam_rotate"]) % 360
+            if "cam_rotate" in cfg and _finite(cfg["cam_rotate"]) is not None:
+                self.cam_rotate = int(float(cfg["cam_rotate"])) % 360
             if dirty:
                 self._steering_dirty = True
         return self.get_state()
@@ -745,6 +967,44 @@ HTML_PAGE = r"""<!DOCTYPE html>
 </div>
 
 <div id="sidebar">
+  <div class="card">
+    <h2>Job preset</h2>
+    <div class="row">
+      <button onclick="preset(20000,44000,9,3.5,6)">Air leak</button>
+      <button onclick="preset(20000,40000,12,3.0,6)">Discharge</button>
+      <button onclick="preset(5000,20000,9,3.5,6)">Bearing</button>
+      <button onclick="preset(1500,12000,9,3.5,6)">Noise</button>
+    </div>
+    <canvas id="gramCanvas" width="310" height="90" style="width:100%;height:90px;cursor:ew-resize;touch-action:none" aria-label="Spectrogram 0 to 48 kHz; drag to select a band"></canvas>
+    <div class="mono">Drag across the spectrogram (0&ndash;48 kHz) to pick a band.</div>
+    <div class="row">
+      <button onclick="act('/api/autoband')">Auto band</button>
+      <button id="btnFreeze" onclick="updCfg({frozen: !frozen})">Freeze</button>
+      <button onclick="snapshot()">Snapshot</button>
+      <button id="btnVideo" onclick="clipVideo()">Record clip</button>
+    </div>
+    <label class="chk">Weak-source hunt
+      <select onchange="updCfg({integrate:this.value})"><option value="off">Off</option><option value="max">Max hold</option><option value="avg">Long average</option></select></label>
+  </div>
+  <div class="card">
+    <h2>Listen &amp; survey</h2>
+    <label class="chk"><input type="checkbox" id="listenChk" onchange="toggleListen(this.checked)"> Listen (click video to aim)</label>
+    <audio id="listenAudio" controls style="width:100%;height:32px;display:none"></audio>
+    <div id="gradeInfo" class="mono">Grade: --</div>
+    <label class="ctrl"><span>Medium-grade threshold (dB, uncalibrated)</span>
+      <input type="number" value="80" step="1" onchange="updCfg({grade_ref_db:+this.value})"></label>
+    <input id="svLabel" placeholder="Tag (e.g. valve 3)" aria-label="Tag">
+    <input id="svLoc" placeholder="Location" aria-label="Location">
+    <input id="svNote" placeholder="Note" aria-label="Note">
+    <div class="row"><button class="primary" onclick="surveyAdd()">Add entry (<span id="svCount">0</span>)</button>
+      <button onclick="surveyClear()">Clear</button></div>
+    <div class="mono"><a href="/api/survey.html" style="color:#58a6ff">Export HTML</a> &middot; <a href="/api/survey.csv" style="color:#58a6ff">Export CSV</a></div>
+  </div>
+  <div class="card">
+    <h2>Health</h2>
+    <canvas id="micCanvas" width="150" height="150" style="align-self:center" aria-label="Microphone array; red is silent, orange is clipping"></canvas>
+    <div id="healthInfo" class="mono">--</div>
+  </div>
   <!-- 1. Acoustic Mode & Noise Squelch -->
   <div class="card">
     <h2>1. Frequency Band &amp; Sharpness</h2>
@@ -820,6 +1080,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
       <input id="volSlider" type="range" min="5" max="100" value="75" oninput="setVol(this.value)" style="width:90px">
     </div>
     <button id="btnClip" class="primary" onclick="toggleClip()">&#9210; Record Calib Clip (for AI auto-calib)</button>
+    <div class="row">
+      <button onclick="act('/api/autofocus')">Auto-focus</button>
+      <button onclick="act('/api/analyse')">Analyse (CLEAN-SC)</button>
+      <button onclick="act('/api/record')">Record raw (start/stop)</button>
+    </div>
+    <div id="actInfo" class="mono"></div>
     <div id="calibInfo" class="mono">Status: Ready</div>
     <div class="row">
       <button onclick="fitCalib()">Fit Clicks</button>
@@ -893,6 +1159,16 @@ function setNu(nu) {
   document.getElementById('nu'+nu).className = 'active';
 }
 function rotateCam() { camRotate = (camRotate + 90) % 360; updCfg({cam_rotate: camRotate}); }
+async function act(url) {
+  const r = await postJson(url, {});
+  let t = r.error || '';
+  if (r.z_dist) t = 'Focus ' + r.z_dist + ' m';
+  if (r.sources) t = r.sources.map((s, i) => (i + 1) + ': ' + s.ang_x + '°, ' + s.ang_y + '°, ' + s.level_db + ' dB').join(' | ') || 'No sources';
+  if (r.recording) t = 'Recording (max 10 s)…';
+  if (r.path) t = 'Saved ' + r.path;
+  if (r.f_lo) t = 'Band ' + (r.f_lo/1000).toFixed(1) + '-' + (r.f_hi/1000).toFixed(1) + ' kHz';
+  document.getElementById('actInfo').textContent = t;
+}
 async function toggleClip() {
   const r = await postJson('/api/clip/toggle', {});
   const b = document.getElementById('btnClip');
@@ -905,7 +1181,10 @@ async function clearPoints(resetSaved) { await postJson('/api/calib/reset', {cle
 document.getElementById('streamImg').addEventListener('click', async (ev) => {
   const rect = ev.target.getBoundingClientRect();
   const u = (ev.clientX - rect.left) / rect.width, v = (ev.clientY - rect.top) / rect.height;
-  if (u >= 0 && u <= 1 && v >= 0 && v <= 1) await postJson('/api/click', {u, v, mode: 'record'});
+  if (u >= 0 && u <= 1 && v >= 0 && v <= 1) {
+    if (document.getElementById('listenChk').checked) await postJson('/api/listen', {u, v});
+    else await postJson('/api/click', {u, v, mode: 'record'});
+  }
 });
 
 function drawSpec(dbArr, flo, fhi) {
@@ -925,6 +1204,81 @@ function drawSpec(dbArr, flo, fhi) {
   ctx.fillText('0k', 4, h - 4); ctx.fillText('24k', w/2 - 8, h - 4); ctx.fillText('48k', w - 24, h - 4);
 }
 
+const $id = (id) => document.getElementById(id);
+let frozen = false, recorder = null;
+
+function preset(flo, fhi, dr, coh, nu) {
+  setBand(flo, fhi); setNu(nu);
+  for (const [id, v] of [['drSlider', dr], ['cohSlider', coh]]) { $id(id).value = v; $id(id).dispatchEvent(new Event('input')); }
+}
+function toggleListen(on) {
+  const a = $id('listenAudio');
+  a.style.display = on ? 'block' : 'none';
+  if (on) { a.src = '/api/listen.wav?' + Date.now(); a.play(); }
+  else { a.pause(); a.removeAttribute('src'); a.load(); postJson('/api/listen', {}); }
+}
+function download(url, name) { const a = document.createElement('a'); a.href = url; a.download = name; a.click(); }
+function frameCanvas(c) {
+  const img = $id('streamImg');
+  c = c || document.createElement('canvas');
+  c.width = img.naturalWidth || 1280; c.height = img.naturalHeight || 720;
+  c.getContext('2d').drawImage(img, 0, 0);
+  return c;
+}
+function snapshot() { download(frameCanvas().toDataURL('image/png'), 'soniccam_' + Date.now() + '.png'); }
+function clipVideo() {
+  if (recorder) { recorder.stop(); return; }
+  const c = frameCanvas(), parts = [];
+  const timer = setInterval(() => c.getContext('2d').drawImage($id('streamImg'), 0, 0, c.width, c.height), 66);
+  recorder = new MediaRecorder(c.captureStream(15), {mimeType: 'video/webm'});
+  recorder.ondataavailable = (e) => parts.push(e.data);
+  recorder.onstop = () => {
+    clearInterval(timer); recorder = null; $id('btnVideo').textContent = 'Record clip';
+    download(URL.createObjectURL(new Blob(parts, {type: 'video/webm'})), 'soniccam_' + Date.now() + '.webm');
+  };
+  recorder.start(1000);
+  $id('btnVideo').textContent = 'Stop clip';
+}
+async function surveyAdd() {
+  const r = await postJson('/api/survey/add', {label: $id('svLabel').value, location: $id('svLoc').value, note: $id('svNote').value});
+  $id('actInfo').textContent = r.ok ? 'Survey entry ' + r.count + ' saved' : r.error;
+}
+async function surveyClear() { if (confirm('Delete all survey entries?')) await postJson('/api/survey/clear', {}); }
+
+let dragHz = null;
+const hzAt = (e) => { const r = e.target.getBoundingClientRect(); return 48000 * Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
+$id('gramCanvas').addEventListener('pointerdown', (e) => { dragHz = hzAt(e); e.target.setPointerCapture(e.pointerId); });
+$id('gramCanvas').addEventListener('pointerup', (e) => {
+  if (dragHz === null) return;
+  const a = Math.min(dragHz, hzAt(e)), b = Math.max(dragHz, hzAt(e));
+  dragHz = null;
+  if (b - a > 300) setBand(Math.round(a), Math.round(b));
+});
+function drawGram(db, flo, fhi) {
+  const c = $id('gramCanvas'), g = c.getContext('2d'), w = c.width, h = c.height;
+  if (!frozen) {
+    g.drawImage(c, 0, 0, w, h - 6, 0, 1, w, h - 6);
+    db.forEach((v, i) => { const t = Math.max(0, Math.min(1, (v - 35) / 80)); g.fillStyle = 'hsl(' + (240 - 240 * t) + ',90%,' + (8 + 50 * t) + '%)'; g.fillRect(i * w / db.length, 0, w / db.length + 1, 1); });
+  }
+  g.fillStyle = '#010409'; g.fillRect(0, h - 5, w, 5);
+  g.fillStyle = '#58a6ff'; g.fillRect(flo / 48000 * w, h - 5, Math.max(2, (fhi - flo) / 48000 * w), 5);
+}
+async function pollHealth() {
+  try {
+    const r = await (await fetch('/api/health')).json();
+    const g = $id('micCanvas').getContext('2d');
+    g.clearRect(0, 0, 150, 150);
+    const s = 70 / Math.max(...r.mics_xy.map(p => Math.hypot(p[0], p[1])));
+    r.mics_xy.forEach(([x, y], i) => {
+      g.fillStyle = r.dead.includes(i + 1) ? '#f85149' : r.clip.includes(i + 1) ? '#f0883e' : '#3fb950';
+      g.beginPath(); g.arc(75 + x * s, 75 - y * s, 3.5, 0, 7); g.fill();
+    });
+    $id('healthInfo').textContent = 'Gaps ' + r.gaps + ' | overruns ' + r.overruns + ' | ' + (r.temp_c === null ? '--' : r.temp_c) + ' °C\n' + (r.hints.join('\n') || 'All good');
+  } catch (e) {}
+  setTimeout(pollHealth, 1500);
+}
+pollHealth();
+
 async function poll() {
   try {
     const st = await (await fetch('/api/state')).json();
@@ -933,7 +1287,7 @@ async function poll() {
     document.getElementById('bAud').textContent = `MIC64 ${st.acoustic_fps}fps`;
     document.getElementById('bAud').className = 'badge ' + (st.acoustic_ok ? 'ok' : '');
     const bg = document.getElementById('bGate');
-    bg.textContent = `${st.band_level_db.toFixed(0)}dB | coh ${st.coherence_ratio.toFixed(1)}x | ${st.gate_gain > 0.1 ? 'ACTIVE' : 'QUIET'}`;
+    bg.textContent = `${st.band_level_db.toFixed(0)}dB(uncal) | coh ${st.coherence_ratio.toFixed(1)}x | ${st.gate_gain > 0.1 ? 'ACTIVE' : 'QUIET'}`;
     bg.className = 'badge ' + (st.gate_gain > 0.1 ? 'hot' : '');
     document.getElementById('bEnv').textContent = `c=${st.c_ms}m/s`;
     camRotate = st.cam_rotate; document.getElementById('rotLbl').textContent = camRotate + '°';
@@ -942,6 +1296,11 @@ async function poll() {
     if (st.last_err) info += `\nERR: ${st.last_err}`;
     document.getElementById('calibInfo').textContent = info;
     drawSpec(st.spectrum_db, st.f_lo, st.f_hi);
+    frozen = st.frozen;
+    $id('btnFreeze').textContent = frozen ? 'Resume' : 'Freeze';
+    drawGram(st.spectrum_db, st.f_lo, st.f_hi);
+    $id('gradeInfo').textContent = st.grade ? 'Relative grade: ' + st.grade.toUpperCase() + ' (' + st.level_1m_db + ' dB @1 m, uncalibrated)' : 'Grade: -- (nothing above the gate)';
+    $id('svCount').textContent = st.survey_count;
   } catch (e) {}
   setTimeout(poll, 220);
 }
@@ -952,10 +1311,36 @@ poll();
 """
 
 
-def make_handler(engine: SonicCamEngine):
+def _finite(v):
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+def make_handler(engine: SonicCamEngine, token=None):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
             pass
+
+        def _allowed(self):
+            """Localhost: Host must be local (DNS rebinding). Otherwise: token in ?token= or cookie."""
+            if token is None:
+                ok = urllib.parse.urlsplit("//" + self.headers.get("Host", "")).hostname in LOCAL_HOSTS
+            else:
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("token", [""])[0]
+                c = SimpleCookie(self.headers.get("Cookie", "")).get("sc_token")
+                ok = any(hmac.compare_digest(t.encode(), token.encode()) for t in (q, c.value if c else ""))
+            origin = self.headers.get("Origin")
+            if self.command == "POST" and origin:
+                ok = ok and urllib.parse.urlsplit(origin).netloc == self.headers.get("Host")
+            if not ok:
+                self.send_error(HTTPStatus.FORBIDDEN)
+            return ok
 
         def _send_json(self, obj, code=200):
             data = json.dumps(obj).encode("utf-8")
@@ -966,17 +1351,63 @@ def make_handler(engine: SonicCamEngine):
             self.end_headers()
             self.wfile.write(data)
 
+        def _send_file(self, text, ctype, name):
+            data = text.encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", ctype + "; charset=utf-8")
+            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _listen_stream(self):
+            if len(engine.listeners) >= 4:
+                self.send_error(HTTPStatus.SERVICE_UNAVAILABLE)
+                return
+            q = queue.Queue(maxsize=8)
+            engine.listeners.add(q)
+            try:
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "audio/wav")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(extras.wav_header())
+                while engine.running:
+                    try:
+                        self.wfile.write(q.get(timeout=2.0))
+                    except queue.Empty:
+                        self.wfile.write(bytes(4800))  # silence; also detects a gone client
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            finally:
+                engine.listeners.discard(q)
+
         def do_GET(self):
+            if not self._allowed():
+                return
             path = urllib.parse.urlparse(self.path).path
             if path in ("/", "/index.html"):
                 body = HTML_PAGE.encode("utf-8")
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
+                if token:
+                    self.send_header("Set-Cookie", f"sc_token={token}; HttpOnly; SameSite=Strict; Path=/")
                 self.end_headers()
                 self.wfile.write(body)
             elif path == "/api/state":
                 self._send_json(engine.get_state())
+            elif path == "/api/health":
+                self._send_json(engine.health())
+            elif path in ("/api/survey.html", "/api/survey.csv"):
+                with engine.lock:
+                    entries = list(engine.survey)
+                if path.endswith("csv"):
+                    self._send_file(extras.report_csv(entries), "text/csv", "soniccam_survey.csv")
+                else:
+                    self._send_file(extras.report_html(entries), "text/html", "soniccam_survey.html")
+            elif path == "/api/listen.wav":
+                self._listen_stream()
             elif path == "/video_feed":
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
@@ -994,14 +1425,35 @@ def make_handler(engine: SonicCamEngine):
                 self.send_error(HTTPStatus.NOT_FOUND)
 
         def do_POST(self):
+            if not self._allowed():
+                return
             path = urllib.parse.urlparse(self.path).path
             length = int(self.headers.get("Content-Length", "0"))
+            if not 0 <= length <= 65536:
+                self.send_error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+                return
             raw = self.rfile.read(length) if length > 0 else b"{}"
             try:
                 body = json.loads(raw.decode("utf-8"))
             except Exception:
                 body = {}
-            if path == "/api/config":
+            if not isinstance(body, dict):
+                body = {}
+            if path == "/api/autofocus":
+                self._send_json(engine.auto_focus())
+            elif path == "/api/analyse":
+                self._send_json(engine.analyse())
+            elif path == "/api/record":
+                self._send_json(engine.toggle_raw_record())
+            elif path == "/api/autoband":
+                self._send_json(engine.auto_band())
+            elif path == "/api/listen":
+                self._send_json(engine.set_listen_aim(body))
+            elif path == "/api/survey/add":
+                self._send_json(engine.survey_add(body))
+            elif path == "/api/survey/clear":
+                self._send_json(engine.survey_clear())
+            elif path == "/api/config":
                 self._send_json(engine.update_config(body))
             elif path == "/api/click":
                 self._send_json(engine.click_video(float(body.get("u", 0.5)), float(body.get("v", 0.5)), body.get("mode", "record")))
@@ -1024,12 +1476,15 @@ def main():
     ap.add_argument("--camera", default="/dev/video0")
     ap.add_argument("--rp-port", default="/dev/ttyACM0")
     ap.add_argument("--url", default="ftdi://0x0403:0x6014/1")
+    ap.add_argument("--replay", help="play a raw .npz recording instead of using the hardware")
+    ap.add_argument("--token", help="access token for non-localhost --host (random if omitted)")
     args = ap.parse_args()
 
-    engine = SonicCamEngine(camera_dev=args.camera, rp_port=args.rp_port, ftdi_url=args.url)
+    token = None if args.host in LOCAL_HOSTS else (args.token or secrets.token_urlsafe(16))
+    engine = SonicCamEngine(camera_dev=args.camera, rp_port=args.rp_port, ftdi_url=args.url, replay=args.replay)
     engine.start()
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(engine))
-    print(f"[web] SonicCam-64 Pro UI running at http://{args.host}:{args.port}")
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(engine, token))
+    print(f"[web] SonicCam-64 Pro UI running at http://{args.host}:{args.port}/" + (f"?token={token}" if token else ""))
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -1,0 +1,7 @@
+# SonicCam-64 device access without root.
+# Install: sudo cp 70-soniccam.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+# FT232HL sample stream
+SUBSYSTEM=="usb", ATTR{idVendor}=="0403", ATTR{idProduct}=="6014", GROUP="plugdev", MODE="0660", TAG+="uaccess"
+# RP2040: MicroPython serial port and UF2 bootloader
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2e8a", GROUP="plugdev", MODE="0660", TAG+="uaccess", SYMLINK+="soniccam-rp2040"
+SUBSYSTEM=="usb", ATTR{idVendor}=="2e8a", GROUP="plugdev", MODE="0660", TAG+="uaccess"

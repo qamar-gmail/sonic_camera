@@ -36,6 +36,8 @@ i2c = I2C(0, scl=Pin(17), sda=Pin(16), freq=400_000)
 
 SHT40_ADDR = 0x44
 RBF_PATH   = "/soniccam.rbf"
+CAL_PATH   = "/calibration.json"
+CAL_MAX    = 16384  # bytes; ponytail: one-line transfer, chunk it if a cal ever outgrows this
 
 
 # --- RP2040 PIO Passive Serial Shifter (LSB-first DATA0 on GPIO3, DCLK on GPIO2) ---
@@ -231,11 +233,49 @@ def get_status():
     return st
 
 
+def cal_set(text):
+    if len(text) > CAL_MAX:
+        return {"ok": False, "error": "cal_too_large", "max": CAL_MAX}
+    try:
+        if not isinstance(json.loads(text), dict):
+            raise ValueError
+    except ValueError:
+        return {"ok": False, "error": "cal_bad_json"}
+    with open(CAL_PATH + ".tmp", "w") as f:
+        f.write(text)
+    os.rename(CAL_PATH + ".tmp", CAL_PATH)  # atomic: a power cut keeps the old file
+    return {"ok": True, "bytes": len(text)}
+
+
+def cal_get():
+    try:
+        with open(CAL_PATH) as f:
+            return {"ok": True, "cal": json.load(f)}
+    except (OSError, ValueError):
+        return {"ok": False, "error": "no_calibration"}
+
+
+def cal_clear():
+    try:
+        os.remove(CAL_PATH)
+    except OSError:
+        pass
+    return {"ok": True}
+
+
 def handle_cmd(line):
     parts = line.strip().split()
     if not parts:
         return None
     cmd = parts[0].lower()
+    if cmd == "ping":
+        return {"ok": True, "pong": 1}
+    if cmd == "cal_set":
+        return cal_set(line.strip()[len(parts[0]):].strip())
+    if cmd == "cal_get":
+        return cal_get()
+    if cmd == "cal_clear":
+        return cal_clear()
     if cmd == "status":
         return get_status()
     if cmd == "sht40":
@@ -289,7 +329,7 @@ if not boot_res.get("ok"):
 
 
 def run_cli():
-    """Line-based JSON CLI over USB CDC (call run_cli() or leave REPL open)."""
+    """Line-based JSON CLI over USB CDC. Starts at boot; Ctrl-C or "repl" drops to the REPL."""
     poller = select.poll()
     poller.register(sys.stdin, select.POLLIN)
     print(json.dumps({"event": "soniccam_ready", "boot": boot_res}))
@@ -307,3 +347,8 @@ def run_cli():
                     print(json.dumps(res))
             except Exception as e:
                 print(json.dumps({"ok": False, "error": str(e)}))
+
+
+# At boot MicroPython runs this file as __main__. `import main` (mpremote exec) must not block here.
+if __name__ == "__main__":
+    run_cli()

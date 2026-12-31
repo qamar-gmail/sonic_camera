@@ -206,7 +206,7 @@ public class SonicCamOverlayView extends View {
             canvas.drawLine(px - 34f, py, px + 34f, py, crossPaint);
             canvas.drawLine(px, py - 34f, px, py + 34f, crossPaint);
             textPaint.setTextSize(28f);
-            String lbl = String.format("%.0f dB | %.1fx", bandDb, cohRatio);
+            String lbl = String.format("%.0f dB rel | %.1fx", bandDb, cohRatio);
             canvas.drawText(lbl, px + 26f, py - 12f, textPaint);
         }
         canvas.restore();

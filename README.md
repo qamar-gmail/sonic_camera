@@ -4,11 +4,14 @@ Made with <a href="https://github.com/BackplaneWorks/Backplane"><img src="https:
 
 **An open-hardware, single-cable USB-C 64-channel ultrasonic acoustic camera — ~$100 core BOM, running live on Linux and Android.**
 
-Sixty-four ultrasonic MEMS microphones arranged in a 146 mm Vogel spiral around a coaxial optical camera capture synchronous 96 kS/s audio through a Cyclone IV E FPGA (`EP4CE10`) and stream raw 64-channel PCM (`12.7 MB/s`) + live video over a single USB-C cable.
+Sixty-four MEMS microphones arranged in a 146 mm Vogel spiral around a coaxial optical camera capture synchronous 96 kS/s audio through a Cyclone IV E FPGA (`EP4CE10`) and stream raw 64-channel PCM (`12.7 MB/s`) + live video over a single USB-C cable.
 
 **[Assembly & Bring-Up Guide](docs/ASSEMBLY_AND_BRINGUP.md)** · **[Hardware Specs](#specifications)** · **[Software (PC & Android)](#software-pc--android)** · **[Manufacturing Files](mfg/main/)** · **[CAD Enclosures](mech/)**
 
 ---
+
+> [!WARNING]
+> **Do not order Rev 1 boards yet.** The layout has known fab problems ([checklist](mfg/main/FAB_CHECKLIST.md)), the LM4H microphone's ultrasonic response is uncharacterized, and the bundled `soniccam.rbf` predates the mic-pair order fix (rebuild in Quartus; the fix has not been simulated or tested on hardware).
 
 ## Live Hardware Demo
 
@@ -38,9 +41,9 @@ Commercial 64-channel ultrasonic acoustic cameras (such as the Fluke ii900, HIKM
 
 | Feature | Specification |
 |---|---|
-| **Microphone Array** | 64× Knowles `SPH0641LM4H-1` bottom-port ultrasonic PDM MEMS mics in a 146.2 mm Vogel spiral |
+| **Microphone Array** | 64× Knowles `SPH0641LM4H-1` bottom-port PDM MEMS mics (ultrasonic response uncharacterized) in a 146.2 mm Vogel spiral |
 | **Bandwidth & Sample Rate** | ~0.1 – 48 kHz (`3.072 MHz` PDM clock → `96 kS/s` or `48 kS/s` synchronous 64-ch PCM) |
-| **Angular Resolution** | ~12° @ 10 kHz · ~6° @ 20 kHz · **~3.0° × 3.7° @ 40 kHz** (compressed-air/vacuum leak sweet spot) |
+| **Angular Resolution** | ~11.5°×14.4° @ 10 kHz · ~5.7°×6.9° @ 20 kHz · **~2.9°×3.4° @ 40 kHz** (−3 dB width, computed, not measured) |
 | **FPGA** | Intel/Altera Cyclone IV E `EP4CE10E22I7N` (64-ch DDR PDM capture, 4-lane TDM 3rd-order CIC, 16 KB async FIFO) |
 | **Supervisor & Calibration** | `RP2040` (auto-loads FPGA bitstream over 8 MHz PIO Passive Serial on boot) + `SHT40` live temp/RH speed-of-sound sensor |
 | **Single-Cable USB-C** | Onboard `FE1.1S` USB 2.0 HS hub combining `FT232HL` (60 MHz Sync FT245 FIFO), `RP2040` CDC, and coaxial M12 UVC camera (`J2`) |
