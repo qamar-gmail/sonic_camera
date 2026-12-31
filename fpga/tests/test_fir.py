@@ -56,6 +56,15 @@ def model(bits, r, gain):
 
 
 @pytest.mark.skipif(not shutil.which("iverilog"), reason="iverilog not installed")
+@pytest.mark.parametrize("tb", ["fifo_tb", "pdm_order_tb"])
+def test_testbench_passes(tmp_path, tb):
+    exe = tmp_path / "tb.vvp"
+    subprocess.run(["iverilog", "-g2012", "-s", tb, "-o", str(exe),
+                    str(FPGA / "soniccam_top.v"), str(FPGA / "tests" / f"{tb}.sv")], check=True)
+    assert "PASS" in subprocess.run(["vvp", str(exe)], check=True, capture_output=True, text=True).stdout
+
+
+@pytest.mark.skipif(not shutil.which("iverilog"), reason="iverilog not installed")
 @pytest.mark.parametrize("mode,r,gain", [(0, 16, 2), (1, 32, 0)])
 def test_rtl_matches_model(tmp_path, mode, r, gain):
     bits = stimulus(FRAMES * 2 * r + 64)

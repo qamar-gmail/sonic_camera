@@ -619,7 +619,7 @@ module async_fifo #(
     wire [AW:0] rd_bin_in_w  = gray2bin(rd_gray_w2);
 
     assign wr_used = wr_bin - rd_bin_in_w;
-    assign wr_full = (wr_gray_next == {~rd_gray_w2[AW:AW-1], rd_gray_w2[AW-2:0]});
+    assign wr_full = (wr_gray == {~rd_gray_w2[AW:AW-1], rd_gray_w2[AW-2:0]}); // current pointer: using wr_gray_next looped back through wr_full
 
     always @(posedge wr_clk) begin
         if (!wr_rst_n) begin

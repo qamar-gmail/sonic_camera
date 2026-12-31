@@ -63,10 +63,10 @@ int main(void) {
     run(30000.0f, 0.18f, -0.20f, 200.0f);
     assert(g_nsub == MAX_SUB && sub_start(0) == g_b0 && sub_start(g_nsub) == g_b0 + g_nbins);
     assert(fabsf(stats[0] - 0.18f) < 0.07f && fabsf(stats[1] + 0.20f) < 0.07f);
-    // CIC droop: 40 kHz gain is about +7.9 dB
+    // CIC droop at R=16: 40 kHz gain is about +1.9 dB
     init_fft_tables();
     float db = 20.0f * log10f(g_droop[(int)(40000 * NFFT / FS_HZ)]);
-    assert(db > 7.5f && db < 8.3f);
+    assert(db > 1.7f && db < 2.1f);
     // UVC: an oversized frame is dropped whole, never emitted with holes
     static uint8_t chunk[4096];
     for (int i = 0; i <= UVC_MAX_JPEG / 4096; i++) uvc_append(chunk, sizeof(chunk));

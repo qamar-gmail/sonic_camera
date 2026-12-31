@@ -8,14 +8,14 @@ Software checks only: **nothing has run on hardware**. 45 Python/RTL tests and t
 
 | Item | State |
 |---|---|
-| 0.1, 0.2 pair order | Merged; testbench passes (Icarus 12.0); bitstream **not rebuilt** (no Quartus) |
+| 0.1, 0.2 pair order | Merged; testbench passes; bitstream **rebuilt** with Quartus Lite 25.1std (plan named 21.1.1): 0 timing violations. 64 mics alive and test pattern need a board |
 | 0.3 mic test | Open, needs board |
 | 0.4, 0.5 | License request drafted (`UPSTREAM_REQUEST.md`, not sent); order warnings added |
 | 1.x, 2.1b, 2.3-2.6, Phase 3 | Done; checked in software. Timing targets (e.g. plug-in to live <10 s) not measured |
-| 2.1 FPGA filter | RTL done, bit-exact in simulation. **Synthesis, timing and resource fit unchecked** |
+| 2.1 FPGA filter | Built: 7,479/10,320 LEs, 38/46 M9K, 4 multipliers (18-bit), timing met (worst setup slack 1.10 ns). Also fixed a combinational loop in the USB FIFO full flag. Untested on hardware |
 | 2.2 calibration, 2.7 camera alignment | Code and web flows done, synthetic data only |
 | Phase 4 | All rows implemented, including PRPD, bearing and panorama; synthetic data only. Leak L/min and cost not done (needs reference orifices) |
-| Android | All in-band bins, 50% overlap, APK builds; never installed or run on a phone. Set `CIC_R 16` when the new `.rbf` ships |
+| Android | All in-band bins, 50% overlap, APK builds; never installed or run on a phone. `CIC_R` is now 16 to match the new `.rbf` |
 | Phase 5 | `mfg/main/FAB_CHECKLIST.md` only; board files unchanged |
 
 ## 1. Short version

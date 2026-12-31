@@ -38,7 +38,7 @@
 #define TOP_EIG 4
 
 #define PDM_HZ 3072000.0
-#define CIC_R 32     // bundled soniccam.rbf. Set to 16 once it is rebuilt with the CIC + half-band FIR
+#define CIC_R 16     // matches fpga/output_files/soniccam.rbf (CIC + half-band FIR)
 #define DIAG_REMOVAL 1
 
 static float g_droop[HALF_FFT]; // inverse CIC magnitude per FFT bin
