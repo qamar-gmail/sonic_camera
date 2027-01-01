@@ -7,7 +7,10 @@
 
 `default_nettype none
 
-module soniccam_top (
+module soniccam_top #(
+    // PDM clock stays at 1.536 MHz for 2^WARMUP_LOG2 sample periods (85 ms)
+    parameter WARMUP_LOG2 = 18
+) (
     input  wire        osc_49m152,
     output reg         pdm_clk_out,
     input  wire [31:0] pdm_d,
@@ -189,6 +192,13 @@ module soniccam_top (
     reg [63:0] mic_seen_1 = 64'd0;
     reg [14:0] mic_win_cnt = 15'd0;
 
+    // SPH0641LU4H-1 must not power up or wake into ultrasonic mode (3.072 MHz),
+    // so start in standard mode (1.536 MHz) for longer than its 50 ms power-up
+    // time. Capture runs at 3.072 MHz throughout: samples are only valid once
+    // warm_done and the 10 ms mode-change time have passed.
+    reg [WARMUP_LOG2:0] warm_cnt = 0;
+    wire warm_done = warm_cnt[WARMUP_LOG2];
+
     integer mi;
     always @(posedge osc_49m152) begin
         if (!rst_n) begin
@@ -199,9 +209,13 @@ module soniccam_top (
             mic_seen_1 <= 64'd0;
             mic_win_cnt <= 15'd0;
             mic_alive_mask <= 64'd0;
+            warm_cnt <= 0;
         end else begin
             clk_div <= clk_div + 4'd1;
-            pdm_clk_out <= clk_div[3];
+            // warm_cnt[0] toggles every 16 clocks; the switch has no short pulse
+            pdm_clk_out <= warm_done ? clk_div[3] : warm_cnt[0];
+            if (clk_div == 4'd15 && !warm_done)
+                warm_cnt <= warm_cnt + 1'b1;
             pdm_d_s1 <= pdm_d;
             pdm_d_s2 <= pdm_d_s1;
             pdm_sample_strobe <= 1'b0;
@@ -216,7 +230,7 @@ module soniccam_top (
                 pdm_sample_strobe <= 1'b1;
             end
 
-            if (pdm_sample_strobe) begin
+            if (pdm_sample_strobe && warm_done) begin
                 if (mic_win_cnt == 15'h7FFF) begin
                     mic_alive_mask <= mic_seen_0 & mic_seen_1;
                     mic_seen_0 <= ~pdm_bits;
