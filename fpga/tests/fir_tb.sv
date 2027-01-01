@@ -13,7 +13,8 @@ module fir_tb;
     wire [31:0] data;
     assign #28 data = pdm_clk ? sel_vdd : sel_gnd;
 
-    soniccam_top dut (
+    // Skip the slow warm-up clock: this test checks the 3.072 MHz data path.
+    soniccam_top #(.WARMUP_LOG2(0)) dut (
         .osc_49m152(clk), .pdm_clk_out(pdm_clk), .pdm_d(data),
         .ft_clkout(ft_clk), .ft_rxf_n(1'b1), .ft_txe_n(1'b0),
         .spi_cs_n(1'b1), .spi_sck(1'b0), .spi_mosi(1'b0), .ext_trig(1'b0)
