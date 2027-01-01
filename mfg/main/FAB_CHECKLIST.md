@@ -1,4 +1,6 @@
-# Rev 1 fab checklist: do not order until these are closed
+# Rev 1 fab checklist: prototype order only
+
+Order a small prototype batch (about 5 boards). Close the open boxes on that hardware before any larger order. Before placing it: check the Gerbers by eye, review [FAB_REVIEW.md](FAB_REVIEW.md), and check part positions and rotations (especially C32) in the JLCPCB placement preview.
 
 Found by checking the board files; none is verified on a fabricated board.
 

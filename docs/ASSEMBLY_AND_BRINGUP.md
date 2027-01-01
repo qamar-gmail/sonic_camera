@@ -13,7 +13,7 @@ mfg/main/review
 ## 1. System Overview & Key Specifications
 
 > [!WARNING]
-> **Do not order Rev 1 boards yet.** The layout has known fab problems ([checklist](../mfg/main/FAB_CHECKLIST.md)), the LM4H microphone's ultrasonic response is uncharacterized, and the bundled `soniccam.rbf` (mic-pair order fix and FIR filter) is built and simulated but not tested on hardware.
+> **Rev 1 is for a prototype order only** (about 5 boards, [checklist](../mfg/main/FAB_CHECKLIST.md)). The layout fixes are not verified on a fabricated board, the LM4H microphone's ultrasonic response is uncharacterized, and the bundled `soniccam.rbf` (mic-pair order fix and FIR filter) is built and simulated but not tested on hardware.
 
 | Parameter | Specification |
 |---|---|
@@ -32,7 +32,7 @@ mfg/main/review
 ## 2. Ordering Fabrication & Parts
 
 > [!WARNING]
-> **Do not order Rev 1 boards yet.** The layout has known fab problems ([checklist](../mfg/main/FAB_CHECKLIST.md)), the LM4H microphone's ultrasonic response is uncharacterized, and the bundled `soniccam.rbf` (mic-pair order fix and FIR filter) is built and simulated but not tested on hardware.
+> **Rev 1 is for a prototype order only** (about 5 boards, [checklist](../mfg/main/FAB_CHECKLIST.md)). The layout fixes are not verified on a fabricated board, the LM4H microphone's ultrasonic response is uncharacterized, and the bundled `soniccam.rbf` (mic-pair order fix and FIR filter) is built and simulated but not tested on hardware.
 
 Every orderable part in this project has a measured `.fab.json` specification beside its source file:
 
