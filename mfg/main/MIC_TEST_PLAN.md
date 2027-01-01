@@ -17,9 +17,21 @@ The LU4H datasheet says not to power up into ultrasonic mode. The FPGA starts st
 - Sources: a 40 kHz ultrasonic transmitter, and a tweeter that reaches at least 32 kHz.
 
 ## Setup
-- Pico system clock 153.6 MHz, divided by 50 = 3.072 MHz. PIO + DMA stores raw bits (1.6 Mbit, about 0.5 s) and sends them over USB.
+- Pico system clock 153.6 MHz, divided by 50 = 3.072 MHz. PIO + DMA stores raw bits (1 Mbit, 0.34 s, the most that fits in the Pico's memory) and sends them over USB.
 - LU4H: start at 1.536 MHz, wait 100 ms, then switch to 3.072 MHz.
 - Mic and source fixed in a jig, 30 cm apart, on a soft surface. Swap only the mic, and keep the drive level the same.
+
+## Running it
+Wiring: GP2 to CLK, GP3 to DATA, GP4 to mic VDD, SELECT to GND. Needs MicroPython 1.22+ on the Pico, and `mpremote` and `numpy` on the PC. The scripts have not run on a Pico yet; check CLK on a scope (3.072 MHz) first.
+
+```
+cd mfg/main/mic_test
+python3 mic_analyze.py selftest
+python3 mic_analyze.py capture LM4H_1_quiet      # then LM4H_1_25, _32, _40, _40a45 (45 degrees)
+python3 mic_analyze.py capture LU4H_1_40 --lu4h   # --lu4h on every LU4H capture
+python3 mic_analyze.py report captures/*.bin      # refit repeat: name it LM4H_1_40_refit
+```
+For the power-cycle check, run the LM4H quiet capture 10 times; it fails if the data line is stuck.
 
 ## Measurements (each sample)
 1. Quiet noise floor: Hann-windowed FFT of the bits, integrated 20-45 kHz.
