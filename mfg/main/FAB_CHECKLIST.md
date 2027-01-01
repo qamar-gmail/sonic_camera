@@ -6,7 +6,8 @@ Found by checking the board files; none is verified on a fabricated board.
 - [x] Add 3 global fiducials (awaiting review)
 - [x] Move the via near SW2.2 (awaiting review)
 - [x] Fix clearance at MK29 pad 3 (DRC passes)
-- [ ] Decide the hub power strap (see FAB_REVIEW.md) and qualify inrush (~41 µF on VBUS)
+- [x] Hub power strap decided: leave high (see FAB_REVIEW.md)
+- [ ] Qualify inrush (~41 µF on VBUS)
 - [ ] Decide the microphone: LM4H (ultrasonic response uncharacterized) or LU4H (not found in the JLCPCB library) after bench tests
 - [x] Re-run `mfg/main/export.sh` and DRC (KiCad 11.0.0-rc1); **check the Gerbers by eye before ordering**
 

@@ -50,6 +50,7 @@ Nothing is running. These can start when you ask; no board needed:
 | Task | Note |
 |---|---|
 | Board layout | Fixed and committed. Your review remains: `mfg/main/FAB_REVIEW.md` |
+| Hub power strap | Decided 1 Jan 2027: leave high (self-powered). Use a USB-C port rated 1.5 A or more; measure current on the first board |
 | Re-check the web app in a browser | Last label edit not re-checked; some requests stalled under heavy load |
 | Android squelch | A single pure tone in a wide band can show no heatmap |
 | Open a pull request upstream | On your word |

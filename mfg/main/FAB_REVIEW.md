@@ -43,8 +43,10 @@ KiCad 11.0.0-rc1 DRC: 0 errors, 0 unconnected, 0 schematic mismatches. Nothing h
 | JTAG_TDO | 85.42, 138.04 | 85.42, 138.84 | 0.80 | 0.5 |
 | JTAG_TMS | 85.42, 135.50 | 85.47, 134.70 | 0.80 | 0.5 |
 
-## Still open, your decision
-- **Hub power strap (not changed).** U6 pin 19 (BUSJ) is tied to +3V3, so the hub reports itself as self-powered although it runs from the USB cable. Strapping it low is correct on paper, but a bus-powered hub limits each port to 100 mA, and the computer may then refuse the camera. Measure the current on a first board before changing it.
+## Decided (1 Jan 2027)
+- **Hub power strap: leave high.** U6 pin 19 (BUSJ) stays tied to +3V3, so the hub reports itself as self-powered although it runs from the USB cable. Strapping it low would limit each port to 100 mA and likely get the FT232H, RP2040 or camera refused. Accepted risk: the computer will not stop the board overdrawing a weak port. Use a USB-C port rated at least 1.5 A. On the first board, measure current on a current-limited 5 V supply; near or above 1.5 A means a separate 5 V input in the next revision.
+
+## Still open
 - Inrush current and the microphone choice need bench tests.
 - 199 silkscreen lines are 0.12 mm, under the 0.15 mm fab limit. They may print faintly.
 - 4 library-mismatch warnings (U11 and the three fiducials).
