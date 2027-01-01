@@ -17,29 +17,8 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-// =============================================================================
-// 1. Exact SonicCam-64 MK1..MK64 Acoular Coordinates (meters, forward camera POV)
-// =============================================================================
-static const float MIC_X[64] = {
-    -0.012002f, -0.026560f, -0.027560f, -0.042596f, -0.022799f, -0.035222f, -0.041232f, -0.054868f,
-    -0.038984f, -0.028853f, -0.047153f, -0.059054f, -0.053922f, -0.066079f, -0.056595f, -0.069311f,
-    -0.036783f, -0.023045f, -0.036486f, -0.048997f, -0.060046f, -0.043368f, -0.067581f, -0.056368f,
-    -0.005644f, -0.003856f, -0.029756f, -0.016788f, -0.015996f, -0.010850f, -0.045357f, -0.030258f,
-    +0.004688f, +0.013400f, +0.019577f, +0.032207f, +0.002894f, +0.012605f, +0.024420f, +0.037072f,
-    +0.019528f, +0.033149f, +0.045507f, +0.035363f, +0.048894f, +0.062224f, +0.049485f, +0.062921f,
-    +0.033619f, +0.037550f, +0.043747f, +0.057388f, +0.048962f, +0.058749f, +0.073735f, +0.067921f,
-    +0.022691f, +0.020896f, +0.034171f, +0.023641f, +0.047145f, +0.051887f, +0.037701f, +0.036911f,
-};
-static const float MIC_Y[64] = {
-    -0.020788f, -0.022237f, -0.035706f, -0.026902f, -0.048311f, -0.054389f, -0.040765f, -0.041363f,
-    -0.014093f, -0.003787f, +0.000153f, +0.008141f, -0.011671f, -0.005258f, -0.025925f, -0.021123f,
-    +0.023567f, +0.023083f, +0.008146f, +0.018074f, +0.042948f, +0.036792f, +0.018758f, +0.029860f,
-    +0.025476f, +0.045636f, +0.039074f, +0.036181f, +0.051586f, +0.064390f, +0.050328f, +0.053205f,
-    +0.035278f, +0.049210f, +0.037397f, +0.045497f, +0.058458f, +0.068031f, +0.057821f, +0.062788f,
-    +0.023247f, +0.019067f, +0.048872f, +0.032184f, +0.019997f, +0.016186f, +0.034192f, +0.032032f,
-    -0.001500f, -0.015643f, +0.007592f, +0.002186f, -0.008825f, -0.018953f, +0.008946f, -0.006518f,
-    -0.015897f, -0.029928f, -0.031509f, -0.045884f, -0.027527f, -0.040455f, -0.045479f, -0.059081f,
-};
+// 1. MK1..MK64 coordinates (MIC_X / MIC_Y)
+#include "geometry.h"
 
 // =============================================================================
 // 2. Fast Native 64-Channel Functional Beamformer (512-pt FFT + Top-4 Eigen)
@@ -51,21 +30,32 @@ static const float MIC_Y[64] = {
 #define GRID_NX 48
 #define GRID_NY 36
 #define GRID_P (GRID_NX * GRID_NY)
-#define MAX_BINS 16
+#define MAX_SUB 16           // sub-bands: every in-band bin goes into one; each is steered at its centre
+#define NHOP (NFFT / 2)      // 50 % block overlap
+#define MAX_BLK 11
 #define TX_MAX 1.00f
 #define TY_MAX 0.75f
 #define TOP_EIG 4
 
+#define PDM_HZ 3072000.0
+#define CIC_R 16     // matches fpga/output_files/soniccam.rbf (CIC + half-band FIR)
+#define DIAG_REMOVAL 1
+
+static float g_droop[HALF_FFT]; // inverse CIC magnitude per FFT bin
 static float g_hann[NFFT];
 static float g_fft_cos[NFFT / 2];
 static float g_fft_sin[NFFT / 2];
 static int   g_bitrev[NFFT];
 static int   g_fft_inited = 0;
 
-static int   g_nbins = 0;
-static int   g_bins[MAX_BINS];
-static float g_steer_re[MAX_BINS][GRID_P][64];
-static float g_steer_im[MAX_BINS][GRID_P][64];
+static int   g_b0 = 1;    // first in-band FFT bin
+static int   g_nbins = 0; // in-band bins
+static int   g_nsub = 0;  // sub-bands they are grouped into
+static float g_steer_re[MAX_SUB][GRID_P][64];
+static float g_steer_im[MAX_SUB][GRID_P][64];
+
+// first bin of sub-band s (s == g_nsub gives one past the last in-band bin)
+static int sub_start(int s) { return g_b0 + s * g_nbins / g_nsub; }
 static float g_ema_heat[GRID_P];
 
 static void init_fft_tables(void) {
@@ -83,6 +73,11 @@ static void init_fft_tables(void) {
         double ang = -2.0 * M_PI * i / NFFT;
         g_fft_cos[i] = (float)cos(ang);
         g_fft_sin[i] = (float)sin(ang);
+    }
+    g_droop[0] = 1.0f;
+    for (int b = 1; b < HALF_FFT; b++) {
+        double x = M_PI * (b * (double)FS_HZ / NFFT) / PDM_HZ;
+        g_droop[b] = (float)pow(CIC_R * sin(x) / sin(CIC_R * x), 3.0);
     }
     memset(g_ema_heat, 0, sizeof(g_ema_heat));
     g_fft_inited = 1;
@@ -133,16 +128,9 @@ Java_com_soniccam_app_SonicCamNative_dspConfigure(
     if (b1 >= HALF_FFT) b1 = HALF_FFT - 1;
     if (b1 < b0) b1 = b0;
 
-    int total = b1 - b0 + 1;
-    if (total <= MAX_BINS) {
-        g_nbins = total;
-        for (int i = 0; i < total; i++) g_bins[i] = b0 + i;
-    } else {
-        g_nbins = MAX_BINS;
-        for (int i = 0; i < MAX_BINS; i++) {
-            g_bins[i] = b0 + (i * (total - 1)) / (MAX_BINS - 1);
-        }
-    }
+    g_b0 = b0;
+    g_nbins = b1 - b0 + 1;
+    g_nsub = g_nbins < MAX_SUB ? g_nbins : MAX_SUB;
 
     // Precompute conj(w_m) = exp(+j * k * rel_d) / 64 for fast inner product!
     for (int gy = 0; gy < GRID_NY; gy++) {
@@ -159,8 +147,9 @@ Java_com_soniccam_app_SonicCamNative_dspConfigure(
                 float dy = py - MIC_Y[m];
                 rel[m] = sqrtf(dx * dx + dy * dy + zDist * zDist) - d0;
             }
-            for (int fi = 0; fi < g_nbins; fi++) {
-                float fhz = g_bins[fi] * (FS_HZ / NFFT);
+            for (int fi = 0; fi < g_nsub; fi++) {
+                // ponytail: one steering frequency per sub-band (~1.4 kHz wide at 22-44 kHz, about 2 % direction error); raise MAX_SUB if maps smear
+                float fhz = 0.5f * (sub_start(fi) + sub_start(fi + 1) - 1) * (FS_HZ / NFFT);
                 float k = (float)(2.0 * M_PI) * fhz / cMs;
                 for (int m = 0; m < 64; m++) {
                     float ang = k * rel[m];
@@ -277,25 +266,25 @@ Java_com_soniccam_app_SonicCamNative_dspProcessBytes(
     }
 
     int max_frames = (rawLen - start) / FRAME_LEN;
-    int n_blk = max_frames / NFFT;
-    if (n_blk > 6) n_blk = 6;
+    int n_blk = max_frames < NFFT ? 0 : (max_frames - NFFT) / NHOP + 1;
+    if (n_blk > MAX_BLK) n_blk = MAX_BLK;
     if (n_blk < 1) {
         (*env)->ReleaseByteArrayElements(env, jRaw, raw, JNI_ABORT);
         return JNI_FALSE;
     }
 
-    // Cross-spectral matrix accumulator S[fi][64][64]
-    static float S_re[MAX_BINS][64][64];
-    static float S_im[MAX_BINS][64][64];
-    memset(S_re, 0, sizeof(float) * g_nbins * 64 * 64);
-    memset(S_im, 0, sizeof(float) * g_nbins * 64 * 64);
+    // Cross-spectral matrix per sub-band, summed over its bins
+    static float S_re[MAX_SUB][64][64];
+    static float S_im[MAX_SUB][64][64];
+    memset(S_re, 0, sizeof(float) * g_nsub * 64 * 64);
+    memset(S_im, 0, sizeof(float) * g_nsub * 64 * 64);
 
     float spec_acc[64];
     memset(spec_acc, 0, sizeof(spec_acc));
     double band_energy = 0.0;
 
-    float Xb_re[MAX_BINS][64];
-    float Xb_im[MAX_BINS][64];
+    static float Xb_re[HALF_FFT][64]; // [bin - g_b0][mic]
+    static float Xb_im[HALF_FFT][64];
     float re[NFFT], im[NFFT];
 
     int pos = start;
@@ -304,7 +293,12 @@ Java_com_soniccam_app_SonicCamNative_dspProcessBytes(
         // Verify block sync roughly and extract 64 channels
         static int16_t blk_pcm[NFFT][64];
         int ok_blk = 1;
-        for (int n = 0; n < NFFT; n++) {
+        int first = 0;
+        if (blk > 0) { // keep the overlapping half of the previous block
+            memmove(blk_pcm, blk_pcm + NHOP, (NFFT - NHOP) * sizeof(blk_pcm[0]));
+            first = NFFT - NHOP;
+        }
+        for (int n = first; n < NFFT; n++) {
             if (pos + FRAME_LEN > rawLen) { ok_blk = 0; break; }
             if (buf[pos] != 0xAA || buf[pos + 1] != 0x55) {
                 // Quick local resync
@@ -335,27 +329,30 @@ Java_com_soniccam_app_SonicCamNative_dspProcessBytes(
             fft512(re, im);
 
             for (int fi = 0; fi < g_nbins; fi++) {
-                int b = g_bins[fi];
-                Xb_re[fi][m] = re[b];
-                Xb_im[fi][m] = im[b];
-                band_energy += (double)(re[b] * re[b] + im[b] * im[b]);
+                int b = g_b0 + fi;
+                float xr = re[b] * g_droop[b], xi = im[b] * g_droop[b];
+                Xb_re[fi][m] = xr;
+                Xb_im[fi][m] = xi;
+                band_energy += (double)(xr * xr + xi * xi);
             }
             // Accumulate 64-bin overview spectrum (every 4th FFT bin across 0..48 kHz)
             for (int s = 0; s < 64; s++) {
                 int b = 1 + s * 4;
-                spec_acc[s] += sqrtf(re[b] * re[b] + im[b] * im[b]);
+                spec_acc[s] += g_droop[b] * sqrtf(re[b] * re[b] + im[b] * im[b]);
             }
         }
 
-        // Accumulate S[fi] += Xb * Xb^H
-        for (int fi = 0; fi < g_nbins; fi++) {
-            const float *xr = Xb_re[fi], *xi = Xb_im[fi];
-            for (int m = 0; m < 64; m++) {
-                float xrm = xr[m], xim = xi[m];
-                float *sr = S_re[fi][m], *si = S_im[fi][m];
-                for (int n = 0; n < 64; n++) {
-                    sr[n] += xrm * xr[n] + xim * xi[n];
-                    si[n] += xim * xr[n] - xrm * xi[n];
+        // Accumulate S[fi] += Xb * Xb^H over the sub-band's bins
+        for (int fi = 0; fi < g_nsub; fi++) {
+            for (int b = sub_start(fi); b < sub_start(fi + 1); b++) {
+                const float *xr = Xb_re[b - g_b0], *xi = Xb_im[b - g_b0];
+                for (int m = 0; m < 64; m++) {
+                    float xrm = xr[m], xim = xi[m];
+                    float *sr = S_re[fi][m], *si = S_im[fi][m];
+                    for (int n = 0; n < 64; n++) {
+                        sr[n] += xrm * xr[n] + xim * xi[n];
+                        si[n] += xim * xr[n] - xrm * xi[n];
+                    }
                 }
             }
         }
@@ -368,29 +365,44 @@ Java_com_soniccam_app_SonicCamNative_dspProcessBytes(
     float inv_blk = 1.0f / (float)valid_blks;
     float band_level_db = 10.0f * log10f((float)(band_energy / (valid_blks * g_nbins * 64.0) + 1e-6));
 
-    // Functional Beamforming across all selected bins
+    // Functional Beamforming across all sub-bands
     float power[GRID_P];
     memset(power, 0, sizeof(power));
-    float coh_list[MAX_BINS];
+    float coh_list[MAX_SUB];
     if (bfNu < 1.0f) bfNu = 1.0f;
 
-    for (int fi = 0; fi < g_nbins; fi++) {
+    for (int fi = 0; fi < g_nsub; fi++) {
         for (int m = 0; m < 64; m++) {
             for (int n = 0; n < 64; n++) {
                 S_re[fi][m][n] *= inv_blk;
                 S_im[fi][m][n] *= inv_blk;
             }
         }
+        // Diagonal removal (drops per-mic self noise). S - D + max(D)*I stays PSD, so power
+        // iteration still ranks by algebraic value; max(D) is subtracted again below.
+        // ponytail: negative eigenvalues of S - D are clipped to zero.
+        float d_max = 0.0f, d_mean = 0.0f;
+#if DIAG_REMOVAL
+        for (int m = 0; m < 64; m++) {
+            d_mean += S_re[fi][m][m] / 64.0f;
+            if (S_re[fi][m][m] > d_max) d_max = S_re[fi][m][m];
+        }
+        for (int m = 0; m < 64; m++) S_re[fi][m][m] = d_max;
+#endif
+
         float eigs[TOP_EIG];
         float Ur[TOP_EIG][64], Ui[TOP_EIG][64];
         int k_rank = (valid_blks >= TOP_EIG) ? TOP_EIG : valid_blks;
         if (k_rank < 2) k_rank = 2;
         hermitian_top_eigs(S_re[fi], S_im[fi], k_rank, eigs, Ur, Ui);
 
+        for (int k = 0; k < k_rank; k++) eigs[k] -= d_max;
         float nf = 0.0f;
         for (int k = 1; k < k_rank; k++) nf += eigs[k];
-        nf = (nf / (float)(k_rank - 1)) + 1e-6f;
-        coh_list[fi] = eigs[0] / nf;
+        nf /= (float)(k_rank - 1);
+        // Coherence uses full-CSM equivalents so the sqCoh threshold keeps its meaning
+        coh_list[fi] = (eigs[0] + d_mean) / (fabsf(nf + d_mean) + 1e-6f);
+        if (nf < 0.0f) nf = 0.0f;
 
         float w_sqrt[TOP_EIG];
         for (int k = 0; k < k_rank; k++) {
@@ -413,7 +425,8 @@ Java_com_soniccam_app_SonicCamNative_dspProcessBytes(
                     br += ar[m] * ur[m] - ai[m] * ui[m];
                     bi += ar[m] * ui[m] + ai[m] * ur[m];
                 }
-                float mag2 = (br * br + bi * bi) * (w_sqrt[k] * w_sqrt[k]);
+                // *64: steering weights are 1/64, this makes them unit-norm
+                float mag2 = 64.0f * (br * br + bi * bi) * (w_sqrt[k] * w_sqrt[k]);
                 pf += mag2;
             }
             if (pf > 0.0f) {
@@ -422,22 +435,21 @@ Java_com_soniccam_app_SonicCamNative_dspProcessBytes(
         }
     }
 
-    // 80th percentile coherence ratio across bins
-    for (int i = 0; i < g_nbins - 1; i++) {
-        for (int j = i + 1; j < g_nbins; j++) {
+    // 80th percentile coherence ratio across sub-bands
+    for (int i = 0; i < g_nsub - 1; i++) {
+        for (int j = i + 1; j < g_nsub; j++) {
             if (coh_list[j] < coh_list[i]) {
                 float t = coh_list[i]; coh_list[i] = coh_list[j]; coh_list[j] = t;
             }
         }
     }
-    float coh_ratio = coh_list[(int)(0.8f * (g_nbins - 1))];
+    float coh_ratio = coh_list[(int)(0.8f * (g_nsub - 1))];
 
-    float scale_db = 10.0f / sqrtf(bfNu);
     float db_grid[GRID_P];
     float peak_db = -999.0f;
     int best_p = 0;
     for (int p = 0; p < GRID_P; p++) {
-        float v = scale_db * log10f(power[p] + 1e-18f);
+        float v = 10.0f * log10f(power[p] + 1e-18f); // standard dB, relative (uncalibrated, not SPL)
         db_grid[p] = v;
         if (v > peak_db) { peak_db = v; best_p = p; }
     }
@@ -469,7 +481,7 @@ Java_com_soniccam_app_SonicCamNative_dspProcessBytes(
 
     (*env)->SetFloatArrayRegion(env, jOutHeat, 0, GRID_P, g_ema_heat);
 
-    float stats[6] = { peak_tx, peak_ty, band_level_db, coh_ratio, gate, (float)(valid_blks * NFFT) };
+    float stats[6] = { peak_tx, peak_ty, band_level_db, coh_ratio, gate, (float)(NFFT + (valid_blks - 1) * NHOP) };
     (*env)->SetFloatArrayRegion(env, jOutStats, 0, 6, stats);
 
     float spec_db[64];
@@ -486,7 +498,7 @@ Java_com_soniccam_app_SonicCamNative_dspProcessBytes(
 // =============================================================================
 #define UVC_NUM_URBS 6
 #define UVC_ISO_PKTS 32
-#define UVC_MAX_JPEG (450 * 1024)
+#define UVC_MAX_JPEG (2 * 1280 * 720) // uncompressed YUY2 size: MJPEG cannot exceed it
 
 typedef struct {
     int fd;
@@ -496,11 +508,12 @@ typedef struct {
     int running;
     struct usbdevfs_urb *urbs[UVC_NUM_URBS];
     uint8_t *bufs[UVC_NUM_URBS];
-    uint8_t frame_buf[UVC_MAX_JPEG];
     int frame_len;
+    int frame_bad; // overflow or ERR: drop the whole frame
     int last_fid;
 } UvcCtx;
 
+static uint8_t g_frame_buf[UVC_MAX_JPEG]; // separate so it lands in .bss, not in the .so
 static UvcCtx g_uvc = { .fd = -1, .running = 0, .last_fid = -1 };
 
 // Standard MJPEG Huffman DHT segment (420 bytes) required by Android BitmapFactory
@@ -625,6 +638,7 @@ Java_com_soniccam_app_SonicCamNative_uvcStart(
     g_uvc.ep = epAddr;
     g_uvc.pkt_size = maxPktSize;
     g_uvc.frame_len = 0;
+    g_uvc.frame_bad = 0;
     g_uvc.last_fid = -1;
 
     size_t urb_sz = sizeof(struct usbdevfs_urb) + UVC_ISO_PKTS * sizeof(struct usbdevfs_iso_packet_desc);
@@ -652,6 +666,13 @@ Java_com_soniccam_app_SonicCamNative_uvcStart(
     LOGI("UVC started intf=%d alt=%d ep=0x%02x maxPkt=%d fmt=%d frame=%d plen=%d",
          streamIntf, altSetting, epAddr, maxPktSize, formatIndex, frameIndex, plen);
     return 0;
+}
+
+static void uvc_append(const uint8_t *data, int n) {
+    if (n <= 0 || g_uvc.frame_bad) return;
+    if (g_uvc.frame_len + n > UVC_MAX_JPEG) { g_uvc.frame_bad = 1; return; }
+    memcpy(g_frame_buf + g_uvc.frame_len, data, (size_t)n);
+    g_uvc.frame_len += n;
 }
 
 // Reap URBs until a complete MJPEG frame is ready (timeoutMs max)
@@ -683,31 +704,29 @@ Java_com_soniccam_app_SonicCamNative_uvcPollFrame(JNIEnv *env, jclass cls, jint 
                 if (hlen < 2 || hlen > alen) continue;
                 uint8_t bfh = pkt[1];
                 if (bfh & 0x40) { // ERR bit
-                    g_uvc.frame_len = 0;
+                    g_uvc.frame_bad = 1;
                     continue;
                 }
                 int fid = bfh & 0x01;
                 int eof = (bfh & 0x02) != 0;
 
                 if (g_uvc.last_fid != -1 && fid != g_uvc.last_fid) {
-                    if (g_uvc.frame_len > 1024 && result == NULL) {
-                        result = make_valid_jpeg(env, g_uvc.frame_buf, g_uvc.frame_len);
+                    if (!g_uvc.frame_bad && g_uvc.frame_len > 1024 && result == NULL) {
+                        result = make_valid_jpeg(env, g_frame_buf, g_uvc.frame_len);
                     }
                     g_uvc.frame_len = 0;
+                    g_uvc.frame_bad = 0;
                 }
                 g_uvc.last_fid = fid;
 
-                int payload = alen - hlen;
-                if (payload > 0 && g_uvc.frame_len + payload < UVC_MAX_JPEG) {
-                    memcpy(g_uvc.frame_buf + g_uvc.frame_len, pkt + hlen, (size_t)payload);
-                    g_uvc.frame_len += payload;
-                }
+                uvc_append(pkt + hlen, alen - hlen);
 
-                if (eof && g_uvc.frame_len > 1024) {
-                    if (result == NULL) {
-                        result = make_valid_jpeg(env, g_uvc.frame_buf, g_uvc.frame_len);
+                if (eof && (g_uvc.frame_bad || g_uvc.frame_len > 1024)) {
+                    if (!g_uvc.frame_bad && result == NULL) {
+                        result = make_valid_jpeg(env, g_frame_buf, g_uvc.frame_len);
                     }
                     g_uvc.frame_len = 0;
+                    g_uvc.frame_bad = 0;
                     g_uvc.last_fid = -1;
                 }
             }

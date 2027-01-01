@@ -17,3 +17,5 @@ set_output_delay -clock ft_clkout -min 0.0 [get_ports {ft_wr_n ft_d[*]}]
 # Asynchronous slow / oversampled interfaces (synchronized internally)
 set_false_path -from [get_ports {pdm_d[*] spi_cs_n spi_sck spi_mosi ext_trig}]
 set_false_path -to   [get_ports {pdm_clk_out spi_miso ft_rd_n ft_oe_n ft_siwu_n}]
+
+derive_clock_uncertainty

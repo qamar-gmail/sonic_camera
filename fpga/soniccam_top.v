@@ -1,7 +1,7 @@
 // SonicCam-64 Cyclone IV E (EP4CE10E22I7N) Gateware
 // - 49.152 MHz osc -> exact 3.072 MHz 50% duty PDM clock -> CDCLVC1108PWR -> 64x SPH0641LM4H-1
 // - 64-channel DDR PDM capture (MK1..MK64 order matching docs/soniccam64_acoular_micgeom.xml)
-// - 4-lane time-multiplexed 3rd-order CIC decimator (R=32 -> 96 kS/s, R=64 -> 48 kS/s)
+// - 4-lane time-multiplexed 3rd-order CIC (R=16/32) + 63-tap half-band FIR (÷2) -> 96/48 kS/s
 // - 16 KB dual-clock async FIFO (49.152 MHz -> 60 MHz FT_CLKOUT) -> FT232HL Sync FT245 FIFO
 // - SPI slave (Mode 0) for RP2040 control, 60 MHz clock-frequency check, and 64-mic health mask
 
@@ -64,7 +64,7 @@ module soniccam_top (
     wire cs_fall  = (cs_sync[2:1] == 2'b10);
 
     reg        reg_stream_en  = 1'b0;
-    reg [1:0]  reg_mode       = 2'd0; // 0=96k CIC, 1=48k CIC, 2=96k test pattern
+    reg [1:0]  reg_mode       = 2'd0; // 0=96k, 1=48k, 2=96k test pattern
     reg [2:0]  reg_gain_shift = 3'd2; // default x4 digital gain for quiet room bring-up
     reg        clear_stats_p  = 1'b0;
 
@@ -126,6 +126,7 @@ module soniccam_top (
             7'h09: spi_rd_mux = mic_alive_mask[31:16];
             7'h0A: spi_rd_mux = mic_alive_mask[47:32];
             7'h0B: spi_rd_mux = mic_alive_mask[63:48];
+            7'h0C: spi_rd_mux = 16'd16; // CIC decimation in 96 kS/s mode (old bitstreams read 0xDEAD)
             default: spi_rd_mux = 16'hDEAD;
         endcase
     end
@@ -173,14 +174,13 @@ module soniccam_top (
 
     // -------------------------------------------------------------------------
     // PDM Clock (3.072 MHz) & 64-Channel DDR Capture
-    // clk_div = 0..15 at 49.152 MHz:
-    //   0..7  -> pdm_clk_out = 0 (even mics MK2,4..64 valid; sample at clk_div=7)
-    //   8..15 -> pdm_clk_out = 1 (odd  mics MK1,3..63 valid; sample at clk_div=15)
-    // -------------------------------------------------------------------------
+    // SPH0641LM4H-1 Table 7: SELECT=GND drives after the falling edge
+    // (odd MK, capture at clk_div=7), SELECT=VDD after the rising edge
+    // (even MK, capture at clk_div=15). MK1 is channel 0.
     reg [3:0]  clk_div = 4'd0;
     reg [31:0] pdm_d_s1 = 32'd0;
     reg [31:0] pdm_d_s2 = 32'd0;
-    reg [31:0] pdm_even_cap = 32'd0;
+    reg [31:0] pdm_odd_cap = 32'd0;
     reg [63:0] pdm_bits = 64'd0;
     reg        pdm_sample_strobe = 1'b0;
 
@@ -207,11 +207,11 @@ module soniccam_top (
             pdm_sample_strobe <= 1'b0;
 
             if (clk_div == 4'd7) begin
-                pdm_even_cap <= pdm_d_s2;
+                pdm_odd_cap <= pdm_d_s2;
             end else if (clk_div == 4'd15) begin
                 for (mi = 0; mi < 32; mi = mi + 1) begin
-                    pdm_bits[2*mi]     <= pdm_d_s2[mi];     // Odd  MK{2*mi+1}, SEL=GND (CLK=1)
-                    pdm_bits[2*mi + 1] <= pdm_even_cap[mi]; // Even MK{2*mi+2}, SEL=3V3 (CLK=0)
+                    pdm_bits[2*mi]     <= pdm_odd_cap[mi];
+                    pdm_bits[2*mi + 1] <= pdm_d_s2[mi];
                 end
                 pdm_sample_strobe <= 1'b1;
             end
@@ -232,25 +232,98 @@ module soniccam_top (
     end
 
     // -------------------------------------------------------------------------
-    // 4-Lane Time-Multiplexed 3rd-Order CIC Decimator (64 channels total)
+    // 4-Lane Time-Multiplexed 3rd-Order CIC + 63-Tap Half-Band FIR (÷2)
     // Each lane handles 16 channels sequentially on slot = clk_div (0..15).
     // Lane L (0..3) processes channel ch = L*16 + slot.
-    // R = 32 (96 kS/s) when reg_mode != 1; R = 64 (48 kS/s) when reg_mode == 1.
-    // Signed 19-bit arithmetic prevents overflow for N=3 up to R=64 (64^3 = 262,144 < 2^18).
+    // CIC: R = 16 (192 kS/s -> 96 kS/s) when reg_mode != 1; R = 32 (-> 48 kS/s) when reg_mode == 1.
+    // Signed 17-bit modular arithmetic covers N=3 up to R=32 (32^3 = 32768).
+    // FIR: flat to 0.01 dB up to 0.219*fs_in, >= 63 dB down from 0.281*fs_in (42 / 54 kHz at 96 kS/s).
     // -------------------------------------------------------------------------
-    reg [5:0] decim_cnt = 6'd0;
-    wire [5:0] decim_max = (reg_mode == 2'd1) ? 6'd63 : 6'd31;
-    wire decim_tick = (decim_cnt == decim_max);
+    reg [4:0] decim_cnt = 5'd0;
+    wire [4:0] decim_max = (reg_mode == 2'd1) ? 5'd31 : 5'd15;
+    wire decim_tick = (decim_cnt >= decim_max);
+    reg       hb_phase = 1'b0;   // FIR produces one output per two CIC samples
+    reg [5:0] wr_ptr   = 6'd0;   // next FIR history slot (64 deep, 63 used)
 
     always @(posedge osc_49m152) begin
         if (!rst_n) begin
-            decim_cnt <= 6'd0;
+            decim_cnt <= 5'd0;
+            hb_phase  <= 1'b0;
+            wr_ptr    <= 6'd0;
         end else if (clk_div == 4'd15) begin
-            if (decim_tick)
-                decim_cnt <= 6'd0;
-            else
-                decim_cnt <= decim_cnt + 6'd1;
+            if (decim_tick) begin
+                decim_cnt <= 5'd0;
+                hb_phase  <= ~hb_phase;
+                wr_ptr    <= wr_ptr + 6'd1;
+            end else begin
+                decim_cnt <= decim_cnt + 5'd1;
+            end
         end
+    end
+
+    // FIR sequencer, shared by all lanes: 16 channels x 17 products = 272 clocks
+    // out of the 512 available per output frame.
+    reg       fir_run  = 1'b0;
+    reg [3:0] fir_ch   = 4'd0;
+    reg [4:0] fir_tap  = 5'd0;   // 0..15 symmetric pairs, 16 = centre tap
+    reg [5:0] fir_new  = 6'd0;   // history slot of the newest sample
+    reg       s1_valid = 1'b0, s2_valid = 1'b0, s3_valid = 1'b0;
+    reg       s1_first, s2_first, s3_first;
+    reg       s1_last,  s2_last,  s3_last;
+    reg [3:0] s1_ch,    s2_ch,    s3_ch;
+    reg [4:0] s1_tap;
+
+    wire       fir_start = rst_n && clk_div == 4'd15 && decim_tick && hb_phase;
+    wire [5:0] age_a = (fir_tap == 5'd16) ? 6'd31 : {fir_tap, 1'b0};
+    wire [5:0] age_b = 6'd62 - {fir_tap, 1'b0};
+    wire [9:0] rd_a  = {fir_ch, fir_new - age_a};
+    wire [9:0] rd_b  = {fir_ch, fir_new - age_b};
+
+    function signed [17:0] coef_of(input [4:0] tap); // Q17
+        case (tap)
+            5'd0: coef_of = -18'sd49;
+            5'd1: coef_of = 18'sd81;
+            5'd2: coef_of = -18'sd144;
+            5'd3: coef_of = 18'sd235;
+            5'd4: coef_of = -18'sd364;
+            5'd5: coef_of = 18'sd539;
+            5'd6: coef_of = -18'sd772;
+            5'd7: coef_of = 18'sd1079;
+            5'd8: coef_of = -18'sd1482;
+            5'd9: coef_of = 18'sd2012;
+            5'd10: coef_of = -18'sd2725;
+            5'd11: coef_of = 18'sd3722;
+            5'd12: coef_of = -18'sd5224;
+            5'd13: coef_of = 18'sd7804;
+            5'd14: coef_of = -18'sd13577;
+            5'd15: coef_of = 18'sd41633;
+            default: coef_of = 18'sd65536; // centre = 0.5
+        endcase
+    endfunction
+
+    always @(posedge osc_49m152) begin
+        if (fir_start) begin
+            fir_run <= 1'b1;
+            fir_ch  <= 4'd0;
+            fir_tap <= 5'd0;
+            fir_new <= wr_ptr;   // slot being written this cycle (channel 15)
+        end else if (fir_run) begin
+            if (fir_tap == 5'd16) begin
+                fir_tap <= 5'd0;
+                fir_ch  <= fir_ch + 4'd1;
+                if (fir_ch == 4'd15) fir_run <= 1'b0;
+            end else begin
+                fir_tap <= fir_tap + 5'd1;
+            end
+        end
+        // pipeline tags: s1 = RAM data, s2 = pre-adder, s3 = product
+        s1_valid <= fir_run;
+        s1_first <= (fir_tap == 5'd0);
+        s1_last  <= (fir_tap == 5'd16);
+        s1_ch    <= fir_ch;
+        s1_tap   <= fir_tap;
+        {s2_valid, s2_first, s2_last, s2_ch} <= {s1_valid, s1_first, s1_last, s1_ch};
+        {s3_valid, s3_first, s3_last, s3_ch} <= {s2_valid, s2_first, s2_last, s2_ch};
     end
 
     // Sample buffer holding latest 64x signed 16-bit PCM outputs (4 separate 16-entry lane RAMs)
@@ -263,33 +336,46 @@ module soniccam_top (
     genvar L;
     generate
         for (L = 0; L < 4; L = L + 1) begin : gen_cic_lane
-            reg signed [18:0] int1_ram  [0:15];
-            reg signed [18:0] int2_ram  [0:15];
-            reg signed [18:0] int3_ram  [0:15];
-            reg signed [18:0] comb1_ram [0:15];
-            reg signed [18:0] comb2_ram [0:15];
-            reg signed [18:0] comb3_ram [0:15];
+            reg signed [16:0] int1_ram  [0:15];
+            reg signed [16:0] int2_ram  [0:15];
+            reg signed [16:0] int3_ram  [0:15];
+            reg signed [16:0] comb1_ram [0:15];
+            reg signed [16:0] comb2_ram [0:15];
+            reg signed [16:0] comb3_ram [0:15];
             reg        [15:0] pcm_lane  [0:15];
+            // FIR history, duplicated so both taps of a symmetric pair read in one clock
+            (* ramstyle = "M9K" *) reg [15:0] hist_a [0:1023];
+            (* ramstyle = "M9K" *) reg [15:0] hist_b [0:1023];
+
+            integer k;
+            initial begin // matches the FPGA's zeroed power-up state (and keeps simulation free of X)
+                for (k = 0; k < 16; k = k + 1) begin
+                    int1_ram[k] = 0; int2_ram[k] = 0; int3_ram[k] = 0;
+                    comb1_ram[k] = 0; comb2_ram[k] = 0; comb3_ram[k] = 0;
+                    pcm_lane[k] = 0;
+                end
+                for (k = 0; k < 1024; k = k + 1) begin
+                    hist_a[k] = 0; hist_b[k] = 0;
+                end
+            end
 
             wire [5:0] lane_ch_idx = {L[1:0], slot};
             wire pdm_bit_cur = pdm_bits[lane_ch_idx];
-            wire signed [18:0] x_in = pdm_bit_cur ? 19'sd1 : -19'sd1;
+            wire signed [16:0] x_in = pdm_bit_cur ? 17'sd1 : -17'sd1;
 
-            wire signed [18:0] i1_next = int1_ram[slot] + x_in;
-            wire signed [18:0] i2_next = int2_ram[slot] + i1_next;
-            wire signed [18:0] i3_next = int3_ram[slot] + i2_next;
+            wire signed [16:0] i1_next = int1_ram[slot] + x_in;
+            wire signed [16:0] i2_next = int2_ram[slot] + i1_next;
+            wire signed [16:0] i3_next = int3_ram[slot] + i2_next;
 
-            wire signed [18:0] c1_val = i3_next - comb1_ram[slot];
-            wire signed [18:0] c2_val = c1_val  - comb2_ram[slot];
-            wire signed [18:0] c3_val = c2_val  - comb3_ram[slot];
+            wire signed [16:0] c1_val = i3_next - comb1_ram[slot];
+            wire signed [16:0] c2_val = c1_val  - comb2_ram[slot];
+            wire signed [16:0] c3_val = c2_val  - comb3_ram[slot];
 
-            // Scale to signed 16-bit: for R=32 peak=32768 (shift 0), for R=64 peak=262144 (shift 3)
-            wire signed [18:0] c3_norm = (reg_mode == 2'd1) ? (c3_val >>> 3) : c3_val;
-            wire signed [22:0] c3_gain = $signed({{4{c3_norm[18]}}, c3_norm}) <<< reg_gain_shift;
-            wire signed [15:0] c3_sat  = (c3_gain > 23'sd32767)  ? 16'sd32767  :
-                                         (c3_gain < -23'sd32768) ? -16'sd32768 :
-                                         c3_gain[15:0];
+            // Scale to signed 16-bit: R=32 peak=32768 (shift 0), R=16 peak=4096 (shift 3)
+            wire signed [19:0] c3_norm = (reg_mode == 2'd1) ? c3_val : (c3_val <<< 3);
+            wire        [15:0] cic_out = (c3_norm > 20'sd32767) ? 16'sd32767 : c3_norm[15:0];
 
+            reg signed [15:0] qa, qb;
             always @(posedge osc_49m152) begin
                 int1_ram[slot] <= i1_next;
                 int2_ram[slot] <= i2_next;
@@ -298,7 +384,32 @@ module soniccam_top (
                     comb1_ram[slot] <= i3_next;
                     comb2_ram[slot] <= c1_val;
                     comb3_ram[slot] <= c2_val;
-                    pcm_lane[slot]  <= c3_sat;
+                    hist_a[{slot, wr_ptr}] <= cic_out;
+                    hist_b[{slot, wr_ptr}] <= cic_out;
+                end
+                qa <= hist_a[rd_a];
+                qb <= hist_b[rd_b];
+            end
+
+            // Pre-add -> 18x18 multiply -> accumulate (one hardware multiplier per lane)
+            reg signed [16:0] pre;
+            reg signed [17:0] coef;
+            reg signed [34:0] prod;
+            reg signed [35:0] acc;
+            wire signed [35:0] acc_next = (s3_first ? 36'sd0 : acc) + prod;
+            // Gain is applied before rounding, so it does not amplify truncation noise
+            wire signed [35:0] y     = (acc_next + (36'sd1 <<< (5'd16 - reg_gain_shift))) >>> (5'd17 - reg_gain_shift);
+            wire        [15:0] y_sat = (y > 36'sd32767)  ? 16'sd32767  :
+                                       (y < -36'sd32768) ? -16'sd32768 :
+                                       y[15:0];
+
+            always @(posedge osc_49m152) begin
+                pre  <= $signed({qa[15], qa}) + ((s1_tap == 5'd16) ? 17'sd0 : $signed({qb[15], qb}));
+                coef <= coef_of(s1_tap);
+                prod <= pre * coef;
+                if (s3_valid) begin
+                    acc <= acc_next;
+                    if (s3_last) pcm_lane[s3_ch] <= y_sat;
                 end
             end
 
@@ -310,7 +421,7 @@ module soniccam_top (
         if (!rst_n)
             pcm_frame_ready <= 1'b0;
         else
-            pcm_frame_ready <= (clk_div == 4'd15) && decim_tick;
+            pcm_frame_ready <= s3_valid && s3_last && s3_ch == 4'd15;
     end
 
     // -------------------------------------------------------------------------
@@ -508,7 +619,7 @@ module async_fifo #(
     wire [AW:0] rd_bin_in_w  = gray2bin(rd_gray_w2);
 
     assign wr_used = wr_bin - rd_bin_in_w;
-    assign wr_full = (wr_gray_next == {~rd_gray_w2[AW:AW-1], rd_gray_w2[AW-2:0]});
+    assign wr_full = (wr_gray == {~rd_gray_w2[AW:AW-1], rd_gray_w2[AW-2:0]}); // current pointer: using wr_gray_next looped back through wr_full
 
     always @(posedge wr_clk) begin
         if (!wr_rst_n) begin

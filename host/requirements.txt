@@ -1,0 +1,9 @@
+numpy
+opencv-python
+matplotlib
+pyftdi
+pyusb
+pyserial>=3.4
+mpremote   # firmware upload only
+pytest     # tests only
+scipy

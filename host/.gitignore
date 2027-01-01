@@ -1,0 +1,7 @@
+survey.json
+survey.tmp
+survey.bad
+__pycache__/
+calibration.json
+mic_cal.json
+camera.json

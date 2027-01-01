@@ -4,11 +4,14 @@ Made with <a href="https://github.com/BackplaneWorks/Backplane"><img src="https:
 
 **An open-hardware, single-cable USB-C 64-channel ultrasonic acoustic camera — ~$100 core BOM, running live on Linux and Android.**
 
-Sixty-four ultrasonic MEMS microphones arranged in a 146 mm Vogel spiral around a coaxial optical camera capture synchronous 96 kS/s audio through a Cyclone IV E FPGA (`EP4CE10`) and stream raw 64-channel PCM (`12.7 MB/s`) + live video over a single USB-C cable.
+Sixty-four MEMS microphones arranged in a 146 mm Vogel spiral around a coaxial optical camera capture synchronous 96 kS/s audio through a Cyclone IV E FPGA (`EP4CE10`) and stream raw 64-channel PCM (`12.7 MB/s`) + live video over a single USB-C cable.
 
 **[Assembly & Bring-Up Guide](docs/ASSEMBLY_AND_BRINGUP.md)** · **[Hardware Specs](#specifications)** · **[Software (PC & Android)](#software-pc--android)** · **[Manufacturing Files](mfg/main/)** · **[CAD Enclosures](mech/)**
 
 ---
+
+> [!WARNING]
+> **Rev 1 is for a prototype order only** (about 5 boards, [checklist](mfg/main/FAB_CHECKLIST.md)). The layout fixes are not verified on a fabricated board, the LM4H microphone's ultrasonic response is uncharacterized, and the bundled `soniccam.rbf` (mic-pair order fix and FIR filter) is built and simulated but not tested on hardware.
 
 ## Live Hardware Demo
 
@@ -38,9 +41,9 @@ Commercial 64-channel ultrasonic acoustic cameras (such as the Fluke ii900, HIKM
 
 | Feature | Specification |
 |---|---|
-| **Microphone Array** | 64× Knowles `SPH0641LM4H-1` bottom-port ultrasonic PDM MEMS mics in a 146.2 mm Vogel spiral |
+| **Microphone Array** | 64× Knowles `SPH0641LM4H-1` bottom-port PDM MEMS mics (ultrasonic response uncharacterized) in a 146.2 mm Vogel spiral |
 | **Bandwidth & Sample Rate** | ~0.1 – 48 kHz (`3.072 MHz` PDM clock → `96 kS/s` or `48 kS/s` synchronous 64-ch PCM) |
-| **Angular Resolution** | ~12° @ 10 kHz · ~6° @ 20 kHz · **~3.0° × 3.7° @ 40 kHz** (compressed-air/vacuum leak sweet spot) |
+| **Angular Resolution** | ~11.5°×14.4° @ 10 kHz · ~5.7°×6.9° @ 20 kHz · **~2.9°×3.4° @ 40 kHz** (−3 dB width, computed, not measured) |
 | **FPGA** | Intel/Altera Cyclone IV E `EP4CE10E22I7N` (64-ch DDR PDM capture, 4-lane TDM 3rd-order CIC, 16 KB async FIFO) |
 | **Supervisor & Calibration** | `RP2040` (auto-loads FPGA bitstream over 8 MHz PIO Passive Serial on boot) + `SHT40` live temp/RH speed-of-sound sensor |
 | **Single-Cable USB-C** | Onboard `FE1.1S` USB 2.0 HS hub combining `FT232HL` (60 MHz Sync FT245 FIFO), `RP2040` CDC, and coaxial M12 UVC camera (`J2`) |
@@ -69,8 +72,36 @@ Full step-by-step details, pinout tables, and bring-up commands are in **[docs/A
 ## Software (PC & Android)
 
 - **PC Live Web App (`host/soniccam_web.py`):** Runs `~20 fps` eigen-cleaned **Functional Beamforming** (`DAS / Sharp ν=6 / Laser ν=10`) with dual-stage **Noise Squelch** (clean silent-room video), live 0–48 kHz spectrum, coaxial UVC video overlay, and built-in Left/Right test audio in your browser at `http://127.0.0.1:8765`.
-- **Android USB-OTG App (`android/`):** Standalone app (built via `./android/build_apk.sh`) that talks directly to `RP2040`, `FT232HL`, and the UVC camera (`usbdevfs` isochronous MJPEG — no root required), runs native C11 Functional Beamforming in real time, supports Portrait & Landscape + tap-to-hide UI, and records synced **H.264 MP4 + optional phone-mic AAC audio** straight to your phone's Gallery.
+- **Android USB-OTG App (`android/`):** Standalone app (built via `./android/build_apk.sh`, see below) that talks directly to `RP2040`, `FT232HL`, and the UVC camera (`usbdevfs` isochronous MJPEG — no root required), runs native C11 Functional Beamforming in real time, supports Portrait & Landscape + tap-to-hide UI, and records synced **H.264 MP4 + optional phone-mic AAC audio** straight to your phone's Gallery.
+- **Web app tools** (`host/soniccam_web.py`; none of these is validated on hardware yet):
+  - *Mic calibration wizard:* capture one wideband source at 3+ measured positions, solve per-mic gain and phase, save to `host/mic_cal.json` or store on the RP2040. Also applied by `soniccam_live.py`; CLI: `host/calib.py`.
+  - *Camera alignment:* optional chessboard lens calibration plus a pose fit from 3+ clicked sources (`host/camera.json`). Without it the click fit is used.
+  - *Discharge pattern / bearing spectrum:* phase-resolved pulses and envelope spectrum of the beam at the listen aim or loudest point.
+  - *Acoustic panorama:* stitched heat map while the camera turns on the spot.
+  - Each panel states what its result can and cannot tell you. Without hardware: `python3 host/soniccam_web.py --replay capture.npz`.
 - **Hardware Bring-Up & Raw Capture (`host/soniccam_bringup.py`):** Automated 64-mic health check, synthetic 96 kS/s link test, and Acoular-compatible beamforming using [docs/soniccam64_acoular_micgeom.xml](docs/soniccam64_acoular_micgeom.xml).
+
+---
+
+### Building the Android APK
+
+Needs a JDK, an Android SDK (build-tools 34.0.0, platform 34) and NDK r27. No container is needed.
+
+```bash
+ANDROID_HOME=$HOME/Android/Sdk ./android/build_apk.sh   # ANDROID_NDK_HOME overrides $ANDROID_HOME/ndk/27.3.13750724
+```
+
+### Running the tests
+
+```bash
+pip install -r host/requirements.txt
+python3 -m pytest host/tests fw/tests fpga/tests   # fpga tests need iverilog
+python3 android/gen_geometry.py --check
+J=$(dirname $(dirname $(readlink -f $(which javac))))
+gcc -O2 -Iandroid/test -Iandroid/jni -I$J/include -I$J/include/linux android/test/test_dsp.c -lm -o /tmp/test_dsp && /tmp/test_dsp
+```
+
+The host tests read `docs/soniccam64_acoular_micgeom.xml`; with a sparse checkout, add it first.
 
 ---
 
