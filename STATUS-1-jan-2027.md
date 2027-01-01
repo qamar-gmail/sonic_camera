@@ -25,7 +25,7 @@ Last test run: 47 Python and FPGA tests and the Android host test passed.
 ## Pending on you
 In this order:
 
-1. **Say whether you have an assembled board.** Most remaining work depends on it. If not, do not order one yet (see `mfg/main/FAB_CHECKLIST.md`).
+1. **Say whether you have an assembled board.** Most remaining work depends on it. If not, place a prototype order only, about 5 boards (see `mfg/main/FAB_CHECKLIST.md`).
 2. **With a board, load it:**
    ```bash
    mpremote connect /dev/ttyACM0 fs cp fw/rp2040/main.py :main.py
