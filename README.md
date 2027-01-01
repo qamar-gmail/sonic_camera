@@ -11,7 +11,7 @@ Sixty-four MEMS microphones arranged in a 146 mm Vogel spiral around a coaxial o
 ---
 
 > [!WARNING]
-> **Do not order Rev 1 boards yet.** The layout has known fab problems ([checklist](mfg/main/FAB_CHECKLIST.md)), the LM4H microphone's ultrasonic response is uncharacterized, and the bundled `soniccam.rbf` predates the mic-pair order fix (rebuild in Quartus; the fix is simulated but not tested on hardware).
+> **Do not order Rev 1 boards yet.** The layout has known fab problems ([checklist](mfg/main/FAB_CHECKLIST.md)), the LM4H microphone's ultrasonic response is uncharacterized, and the bundled `soniccam.rbf` (mic-pair order fix and FIR filter) is built and simulated but not tested on hardware.
 
 ## Live Hardware Demo
 
