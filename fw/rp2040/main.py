@@ -126,7 +126,9 @@ def load_fpga(path=RBF_PATH):
     elapsed = time.ticks_diff(time.ticks_ms(), t0)
     done = bool(pin_conf_done.value())
     nstat = bool(pin_nstatus.value())
-    time.sleep_ms(5)
+    # The mic mask is valid after the FPGA's 85 ms slow-clock warm-up plus two
+    # 10.7 ms windows (the first one spans the mics' mode change).
+    time.sleep_ms(120)
     magic = fpga_read(0x00) if done else 0
 
     ok = done and nstat and (magic == 0x5C64)
