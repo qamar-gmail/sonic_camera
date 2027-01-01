@@ -2,8 +2,8 @@
 <export version="E">
   <design>
     <source>boards/main/soniccam_main.kicad_sch</source>
-    <date>2026-12-02T23:47:24</date>
-    <tool>Eeschema 10.99.0-bp.12.4</tool>
+    <date>2027-01-01T10:46:08</date>
+    <tool>Eeschema 11.0.0-rc1</tool>
     <sheet number="1" name="/" tstamps="/">
       <title_block>
         <title>SonicCam-64 — Top-Level Architecture</title>
@@ -9990,49 +9990,49 @@
   </libparts>
   <libraries>
     <library logical="Connector">
-      <uri>${KICAD10_SYMBOL_DIR}/Connector.kicad_symdir</uri>
+      <uri>${KICAD10_SYMBOL_DIR}/Connector.kicad_sym</uri>
     </library>
     <library logical="Connector_Generic">
-      <uri>${KICAD10_SYMBOL_DIR}/Connector_Generic.kicad_symdir</uri>
+      <uri>${KICAD10_SYMBOL_DIR}/Connector_Generic.kicad_sym</uri>
     </library>
     <library logical="Connector_Generic_MountingPin">
-      <uri>${KICAD10_SYMBOL_DIR}/Connector_Generic_MountingPin.kicad_symdir</uri>
+      <uri>${KICAD10_SYMBOL_DIR}/Connector_Generic_MountingPin.kicad_sym</uri>
     </library>
     <library logical="Device">
-      <uri>${KICAD10_SYMBOL_DIR}/Device.kicad_symdir</uri>
+      <uri>${KICAD10_SYMBOL_DIR}/Device.kicad_sym</uri>
     </library>
     <library logical="Interface_USB">
-      <uri>${KICAD10_SYMBOL_DIR}/Interface_USB.kicad_symdir</uri>
+      <uri>${KICAD10_SYMBOL_DIR}/Interface_USB.kicad_sym</uri>
     </library>
     <library logical="MCU_RaspberryPi">
-      <uri>${KICAD10_SYMBOL_DIR}/MCU_RaspberryPi.kicad_symdir</uri>
+      <uri>${KICAD10_SYMBOL_DIR}/MCU_RaspberryPi.kicad_sym</uri>
     </library>
     <library logical="Mechanical">
-      <uri>${KICAD10_SYMBOL_DIR}/Mechanical.kicad_symdir</uri>
+      <uri>${KICAD10_SYMBOL_DIR}/Mechanical.kicad_sym</uri>
     </library>
     <library logical="Memory_EEPROM">
-      <uri>${KICAD10_SYMBOL_DIR}/Memory_EEPROM.kicad_symdir</uri>
+      <uri>${KICAD10_SYMBOL_DIR}/Memory_EEPROM.kicad_sym</uri>
     </library>
     <library logical="Memory_Flash">
-      <uri>${KICAD10_SYMBOL_DIR}/Memory_Flash.kicad_symdir</uri>
+      <uri>${KICAD10_SYMBOL_DIR}/Memory_Flash.kicad_sym</uri>
     </library>
     <library logical="Power_Protection">
-      <uri>${KICAD10_SYMBOL_DIR}/Power_Protection.kicad_symdir</uri>
+      <uri>${KICAD10_SYMBOL_DIR}/Power_Protection.kicad_sym</uri>
     </library>
     <library logical="Regulator_Linear">
-      <uri>${KICAD10_SYMBOL_DIR}/Regulator_Linear.kicad_symdir</uri>
+      <uri>${KICAD10_SYMBOL_DIR}/Regulator_Linear.kicad_sym</uri>
     </library>
     <library logical="Regulator_Switching">
-      <uri>${KICAD10_SYMBOL_DIR}/Regulator_Switching.kicad_symdir</uri>
+      <uri>${KICAD10_SYMBOL_DIR}/Regulator_Switching.kicad_sym</uri>
     </library>
     <library logical="Sensor_Humidity">
-      <uri>${KICAD10_SYMBOL_DIR}/Sensor_Humidity.kicad_symdir</uri>
+      <uri>${KICAD10_SYMBOL_DIR}/Sensor_Humidity.kicad_sym</uri>
     </library>
     <library logical="SonicCam">
       <uri>${KIPRJMOD}/libs/soniccam.kicad_sym</uri>
     </library>
     <library logical="Switch">
-      <uri>${KICAD10_SYMBOL_DIR}/Switch.kicad_symdir</uri>
+      <uri>${KICAD10_SYMBOL_DIR}/Switch.kicad_sym</uri>
     </library>
   </libraries>
   <nets>

@@ -1,7 +1,7 @@
 {
     "$schema": "https://schemas.kicad.org/drc.v1.json",
     "coordinate_units": "mm",
-    "date": "2026-12-02T23:47:21",
+    "date": "2027-01-01T10:46:00",
     "ignored_checks": [
         {
             "description": "Footprint has no courtyard defined",
@@ -28,34 +28,11 @@
         "error",
         "warning"
     ],
-    "kicad_version": "10.99.0",
+    "kicad_version": "11.0.0",
     "schematic_parity": [],
     "source": "soniccam_main.kicad_pcb",
     "unconnected_items": [],
     "violations": [
-        {
-            "description": "Silkscreen clipped by board edge (board setup constraints silk clearance 0.1500 mm; actual 0.0000 mm)",
-            "items": [
-                {
-                    "description": "Segment on Edge.Cuts",
-                    "pos": {
-                        "x": 132.3087,
-                        "y": 184.0
-                    },
-                    "uuid": "d7de1cb1-665e-5758-b279-be3c0cf2bd79"
-                },
-                {
-                    "description": "Segment of J1 on F.Silkscreen",
-                    "pos": {
-                        "x": 104.7,
-                        "y": 183.0
-                    },
-                    "uuid": "38dc554b-e418-5b85-8ec6-6f76b3ecaea2"
-                }
-            ],
-            "severity": "warning",
-            "type": "silk_edge_clearance"
-        },
         {
             "description": "Silkscreen clipped by board edge (board setup constraints silk clearance 0.1500 mm; actual 0.0000 mm)",
             "items": [
@@ -76,8 +53,4095 @@
                     "uuid": "bf04d4a1-4196-596f-a150-4c14d9729777"
                 }
             ],
+            "pos": {
+                "x": 95.3,
+                "y": 184.0
+            },
             "severity": "warning",
             "type": "silk_edge_clearance"
+        },
+        {
+            "description": "Silkscreen clipped by board edge (board setup constraints silk clearance 0.1500 mm; actual 0.0000 mm)",
+            "items": [
+                {
+                    "description": "Segment on Edge.Cuts",
+                    "pos": {
+                        "x": 132.3087,
+                        "y": 184.0
+                    },
+                    "uuid": "d7de1cb1-665e-5758-b279-be3c0cf2bd79"
+                },
+                {
+                    "description": "Segment of J1 on F.Silkscreen",
+                    "pos": {
+                        "x": 104.7,
+                        "y": 183.0
+                    },
+                    "uuid": "38dc554b-e418-5b85-8ec6-6f76b3ecaea2"
+                }
+            ],
+            "pos": {
+                "x": 104.7,
+                "y": 184.0
+            },
+            "severity": "warning",
+            "type": "silk_edge_clearance"
+        },
+        {
+            "description": "Footprint 'Fiducial_1mm_Mask2mm' does not match copy in library 'Fiducial'",
+            "items": [
+                {
+                    "description": "Footprint FID2",
+                    "pos": {
+                        "x": 155.0,
+                        "y": 45.0
+                    },
+                    "uuid": "32b4c0eb-95a6-4f8a-b670-9856e5264922"
+                }
+            ],
+            "pos": {
+                "x": 155.0,
+                "y": 45.0
+            },
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "Footprint 'Fiducial_1mm_Mask2mm' does not match copy in library 'Fiducial'",
+            "items": [
+                {
+                    "description": "Footprint FID3",
+                    "pos": {
+                        "x": 45.0,
+                        "y": 155.0
+                    },
+                    "uuid": "64af5018-fa57-42ef-bee4-1eaf5f57dc1c"
+                }
+            ],
+            "pos": {
+                "x": 45.0,
+                "y": 155.0
+            },
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "Footprint 'QFN-56-1EP_7x7mm_P0.4mm_EP3.2x3.2mm_ThermalVias' does not match copy in library 'Package_DFN_QFN'",
+            "items": [
+                {
+                    "description": "Footprint U11",
+                    "pos": {
+                        "x": 86.0,
+                        "y": 158.0
+                    },
+                    "uuid": "8a9a93e9-82de-596b-961c-2ffbfd37d197"
+                }
+            ],
+            "pos": {
+                "x": 86.0,
+                "y": 157.8125
+            },
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "Footprint 'Fiducial_1mm_Mask2mm' does not match copy in library 'Fiducial'",
+            "items": [
+                {
+                    "description": "Footprint FID1",
+                    "pos": {
+                        "x": 45.0,
+                        "y": 45.0
+                    },
+                    "uuid": "e5357bb3-30d3-4cbb-91f4-770bc36bb187"
+                }
+            ],
+            "pos": {
+                "x": 45.0,
+                "y": 45.0
+            },
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C57 on F.Silkscreen",
+                    "pos": {
+                        "x": 106.607836,
+                        "y": 119.91
+                    },
+                    "uuid": "370e2698-7744-44f4-a103-05785f9f3632"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 106.607836,
+                "y": 119.91
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C57 on F.Silkscreen",
+                    "pos": {
+                        "x": 106.607836,
+                        "y": 119.19
+                    },
+                    "uuid": "bd60043c-45a7-4fb5-8890-f5c178948291"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 106.607836,
+                "y": 119.19
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK8 on F.Silkscreen",
+                    "pos": {
+                        "x": 43.692,
+                        "y": 142.453
+                    },
+                    "uuid": "ddda5e3e-3e3a-4f56-bbe3-db50329bce1d"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 43.692,
+                "y": 142.453
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK8 on F.Silkscreen",
+                    "pos": {
+                        "x": 43.992,
+                        "y": 138.733
+                    },
+                    "uuid": "63c1ad69-2b38-473f-9538-272463649c53"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 43.992,
+                "y": 138.733
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK8 on F.Silkscreen",
+                    "pos": {
+                        "x": 46.572,
+                        "y": 138.733
+                    },
+                    "uuid": "7838051f-17c4-4849-85a5-b5abe541fe6e"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 46.572,
+                "y": 138.733
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK8 on F.Silkscreen",
+                    "pos": {
+                        "x": 46.572,
+                        "y": 142.453
+                    },
+                    "uuid": "4de115e9-98d2-4c56-aeec-64860b854d51"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 46.572,
+                "y": 142.453
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C62 on F.Silkscreen",
+                    "pos": {
+                        "x": 90.192164,
+                        "y": 129.14
+                    },
+                    "uuid": "1717d01e-c21a-4853-b03f-8bcd6652be1d"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 90.192164,
+                "y": 129.14
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C62 on F.Silkscreen",
+                    "pos": {
+                        "x": 90.192164,
+                        "y": 129.86
+                    },
+                    "uuid": "626ca9eb-9df2-4c6c-99e0-be36335d86bc"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 90.192164,
+                "y": 129.86
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK61 on F.Silkscreen",
+                    "pos": {
+                        "x": 145.705,
+                        "y": 128.617
+                    },
+                    "uuid": "a8e345ef-79c6-4180-a448-c36ef1effc69"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 145.705,
+                "y": 128.617
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK61 on F.Silkscreen",
+                    "pos": {
+                        "x": 146.005,
+                        "y": 124.897
+                    },
+                    "uuid": "2afecb5f-e1ab-4d09-99c5-f51dacb978c4"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 146.005,
+                "y": 124.897
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK61 on F.Silkscreen",
+                    "pos": {
+                        "x": 148.585,
+                        "y": 124.897
+                    },
+                    "uuid": "91c139ee-0ef6-4c43-b7e8-f8a7d434500e"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 148.585,
+                "y": 124.897
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK61 on F.Silkscreen",
+                    "pos": {
+                        "x": 148.585,
+                        "y": 128.617
+                    },
+                    "uuid": "b0359e44-d8a6-4695-89ae-f611423921d3"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 148.585,
+                "y": 128.617
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK64 on F.Silkscreen",
+                    "pos": {
+                        "x": 135.471,
+                        "y": 160.171
+                    },
+                    "uuid": "52ce55a4-1c17-412c-82f6-11acfbcf2823"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 135.471,
+                "y": 160.171
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK64 on F.Silkscreen",
+                    "pos": {
+                        "x": 135.771,
+                        "y": 156.451
+                    },
+                    "uuid": "ba911770-29a4-446e-a344-6a41f09713ec"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 135.771,
+                "y": 156.451
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK64 on F.Silkscreen",
+                    "pos": {
+                        "x": 138.351,
+                        "y": 156.451
+                    },
+                    "uuid": "5333a52c-d42f-400a-a9b3-1eeb35e529fa"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 138.351,
+                "y": 156.451
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK64 on F.Silkscreen",
+                    "pos": {
+                        "x": 138.351,
+                        "y": 160.171
+                    },
+                    "uuid": "b723e906-3a3d-4190-9d7d-4118bc3239ef"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 138.351,
+                "y": 160.171
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK48 on F.Silkscreen",
+                    "pos": {
+                        "x": 161.481,
+                        "y": 69.058
+                    },
+                    "uuid": "bc757fd2-8efb-4043-970c-ea10100938f4"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 161.481,
+                "y": 69.058
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK48 on F.Silkscreen",
+                    "pos": {
+                        "x": 161.781,
+                        "y": 65.338
+                    },
+                    "uuid": "2e25af47-44c4-43a0-97f2-57bcb603f386"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 161.781,
+                "y": 65.338
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK48 on F.Silkscreen",
+                    "pos": {
+                        "x": 164.361,
+                        "y": 65.338
+                    },
+                    "uuid": "88159e09-5a8c-4409-ac4d-30f8da8baf38"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 164.361,
+                "y": 65.338
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK48 on F.Silkscreen",
+                    "pos": {
+                        "x": 164.361,
+                        "y": 69.058
+                    },
+                    "uuid": "b48d3342-8093-4a97-a928-d2eb21cf93ea"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 164.361,
+                "y": 69.058
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R17 on F.Silkscreen",
+                    "pos": {
+                        "x": 108.63,
+                        "y": 163.246359
+                    },
+                    "uuid": "d283e873-2ba7-4e20-9990-0bfa60b6bbcd"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 108.63,
+                "y": 163.246359
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R17 on F.Silkscreen",
+                    "pos": {
+                        "x": 107.87,
+                        "y": 163.246359
+                    },
+                    "uuid": "07ab037a-512d-452d-be69-623cba248561"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 107.87,
+                "y": 163.246359
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C105 on F.Silkscreen",
+                    "pos": {
+                        "x": 79.643164,
+                        "y": 145.931
+                    },
+                    "uuid": "7cfcab15-ac15-43ca-8fd7-525e12dd3dba"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 79.643164,
+                "y": 145.931
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C105 on F.Silkscreen",
+                    "pos": {
+                        "x": 79.643164,
+                        "y": 146.651
+                    },
+                    "uuid": "b92ad282-ece7-4875-8224-8e48087bea8c"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 79.643164,
+                "y": 146.651
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C47 on F.Silkscreen",
+                    "pos": {
+                        "x": 99.427836,
+                        "y": 144.81
+                    },
+                    "uuid": "655dda26-b423-4563-81b1-012522a102dd"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 99.427836,
+                "y": 144.81
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C47 on F.Silkscreen",
+                    "pos": {
+                        "x": 99.427836,
+                        "y": 144.09
+                    },
+                    "uuid": "0c95360c-8d00-48e6-a0aa-e7586173ac40"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 99.427836,
+                "y": 144.09
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C25 on F.Silkscreen",
+                    "pos": {
+                        "x": 112.142164,
+                        "y": 159.49
+                    },
+                    "uuid": "f47a556b-a598-4bff-a711-8feca4ef3b91"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 112.142164,
+                "y": 159.49
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C25 on F.Silkscreen",
+                    "pos": {
+                        "x": 112.142164,
+                        "y": 160.21
+                    },
+                    "uuid": "19680ca6-4bcb-42ff-8b36-a7d18c66cbc7"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 112.142164,
+                "y": 160.21
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C56 on F.Silkscreen",
+                    "pos": {
+                        "x": 108.392164,
+                        "y": 144.09
+                    },
+                    "uuid": "97c4dd6c-4f18-4a7d-99f3-6cab66eb00de"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 108.392164,
+                "y": 144.09
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C56 on F.Silkscreen",
+                    "pos": {
+                        "x": 108.392164,
+                        "y": 144.81
+                    },
+                    "uuid": "86cc06c7-ae06-43cd-9cda-99ffbfa2039a"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 108.392164,
+                "y": 144.81
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C8 on F.Silkscreen",
+                    "pos": {
+                        "x": 120.26,
+                        "y": 176.65942
+                    },
+                    "uuid": "2d28b2bd-59b5-497f-a0a3-0a367c9d7c01"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 120.26,
+                "y": 176.65942
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C8 on F.Silkscreen",
+                    "pos": {
+                        "x": 119.24,
+                        "y": 176.65942
+                    },
+                    "uuid": "95fd5705-a500-400e-9f1b-35c34db8d569"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 119.24,
+                "y": 176.65942
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of SW1 on F.Silkscreen",
+                    "pos": {
+                        "x": 82.4,
+                        "y": 178.35
+                    },
+                    "uuid": "8e07acd9-2d2c-5d96-b3a1-40d32b0bfd3b"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 82.4,
+                "y": 178.35
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of SW1 on F.Silkscreen",
+                    "pos": {
+                        "x": 82.4,
+                        "y": 178.74
+                    },
+                    "uuid": "12c8a247-ab85-5fd1-a118-ea81335e04bb"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 82.4,
+                "y": 178.74
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of SW1 on F.Silkscreen",
+                    "pos": {
+                        "x": 82.4,
+                        "y": 181.26
+                    },
+                    "uuid": "10273914-a46e-589d-b065-12dd09345a04"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 82.4,
+                "y": 181.26
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of SW1 on F.Silkscreen",
+                    "pos": {
+                        "x": 82.4,
+                        "y": 181.65
+                    },
+                    "uuid": "0f89f0df-4bc0-5afa-bc9d-29ea68c3ed76"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 82.4,
+                "y": 181.65
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of SW1 on F.Silkscreen",
+                    "pos": {
+                        "x": 86.6,
+                        "y": 178.35
+                    },
+                    "uuid": "d158d09f-220c-529f-80cd-48bfdfe37a46"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 86.6,
+                "y": 178.35
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of SW1 on F.Silkscreen",
+                    "pos": {
+                        "x": 86.6,
+                        "y": 181.65
+                    },
+                    "uuid": "88f87334-d22e-51ab-9886-f9bf8e88a2bf"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 86.6,
+                "y": 181.65
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C148 on F.Silkscreen",
+                    "pos": {
+                        "x": 165.363164,
+                        "y": 65.588
+                    },
+                    "uuid": "24944d80-3d93-4d94-8043-907bb85af8ac"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 165.363164,
+                "y": 65.588
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C148 on F.Silkscreen",
+                    "pos": {
+                        "x": 165.363164,
+                        "y": 66.308
+                    },
+                    "uuid": "bd8f9894-39cd-45f6-a1b1-d648df56a773"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 165.363164,
+                "y": 66.308
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C12 on F.Silkscreen",
+                    "pos": {
+                        "x": 134.56,
+                        "y": 164.292164
+                    },
+                    "uuid": "f4d116ea-4174-4378-a3cd-1b0f73b2ef45"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 134.56,
+                "y": 164.292164
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C12 on F.Silkscreen",
+                    "pos": {
+                        "x": 133.84,
+                        "y": 164.292164
+                    },
+                    "uuid": "cce6ef19-880a-4ced-85d4-2c05bc53b449"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 133.84,
+                "y": 164.292164
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C164 on F.Silkscreen",
+                    "pos": {
+                        "x": 139.353164,
+                        "y": 156.701
+                    },
+                    "uuid": "e6d57b39-6216-4a58-8e19-9ffc6027eef0"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 139.353164,
+                "y": 156.701
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C164 on F.Silkscreen",
+                    "pos": {
+                        "x": 139.353164,
+                        "y": 157.421
+                    },
+                    "uuid": "1ffbe9ff-3167-4231-8255-a4b02e96dfae"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 139.353164,
+                "y": 157.421
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C113 on F.Silkscreen",
+                    "pos": {
+                        "x": 48.520164,
+                        "y": 109.291
+                    },
+                    "uuid": "c9bff617-53e6-4cba-b406-e80716bdf12c"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 48.520164,
+                "y": 109.291
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C113 on F.Silkscreen",
+                    "pos": {
+                        "x": 48.520164,
+                        "y": 110.011
+                    },
+                    "uuid": "a1ba8427-3579-4868-be66-fd804ab0c34f"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 48.520164,
+                "y": 110.011
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK50 on F.Silkscreen",
+                    "pos": {
+                        "x": 136.11,
+                        "y": 116.733
+                    },
+                    "uuid": "a41fef86-22c5-4abc-8464-17896d2a45d1"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 136.11,
+                "y": 116.733
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK50 on F.Silkscreen",
+                    "pos": {
+                        "x": 136.41,
+                        "y": 113.013
+                    },
+                    "uuid": "bd2322a3-d3c8-4101-98e0-cf897c2e6c02"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 136.41,
+                "y": 113.013
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK50 on F.Silkscreen",
+                    "pos": {
+                        "x": 138.99,
+                        "y": 113.013
+                    },
+                    "uuid": "aee08420-ba4e-40ae-8c0e-8e1098be7cde"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 138.99,
+                "y": 113.013
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK50 on F.Silkscreen",
+                    "pos": {
+                        "x": 138.99,
+                        "y": 116.733
+                    },
+                    "uuid": "e07d976e-5ade-4ade-8d85-fd2b4a09808e"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 138.99,
+                "y": 116.733
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R10 on F.Silkscreen",
+                    "pos": {
+                        "x": 108.653641,
+                        "y": 173.58
+                    },
+                    "uuid": "e747514e-cf71-43af-8555-beea20d04226"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 108.653641,
+                "y": 173.58
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R10 on F.Silkscreen",
+                    "pos": {
+                        "x": 108.653641,
+                        "y": 172.82
+                    },
+                    "uuid": "cc01cf63-f576-4888-97bc-c9447669970c"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 108.653641,
+                "y": 172.82
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C15 on F.Silkscreen",
+                    "pos": {
+                        "x": 122.24,
+                        "y": 119.307836
+                    },
+                    "uuid": "5ac3475c-e0b5-4304-b708-d4b8c332d6be"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 122.24,
+                "y": 119.307836
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C15 on F.Silkscreen",
+                    "pos": {
+                        "x": 122.96,
+                        "y": 119.307836
+                    },
+                    "uuid": "fab16bbd-d41d-4352-b3a5-8133a4ccdf5f"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 122.96,
+                "y": 119.307836
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C5 on F.Silkscreen",
+                    "pos": {
+                        "x": 132.81,
+                        "y": 142.15942
+                    },
+                    "uuid": "80bffedf-ed2d-45e4-86fd-a59be4f49e2a"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 132.81,
+                "y": 142.15942
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C5 on F.Silkscreen",
+                    "pos": {
+                        "x": 131.79,
+                        "y": 142.15942
+                    },
+                    "uuid": "9ac67427-8b3a-41df-b1ec-96a06c04e3f6"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 131.79,
+                "y": 142.15942
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C51 on F.Silkscreen",
+                    "pos": {
+                        "x": 116.74,
+                        "y": 130.14058
+                    },
+                    "uuid": "731f37fa-f495-4195-8024-bb16a3b28279"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 116.74,
+                "y": 130.14058
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C51 on F.Silkscreen",
+                    "pos": {
+                        "x": 117.76,
+                        "y": 130.14058
+                    },
+                    "uuid": "dda1a2fa-2320-4f8d-8894-11b9a3b5716e"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 117.76,
+                "y": 130.14058
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK58 on F.Silkscreen",
+                    "pos": {
+                        "x": 119.456,
+                        "y": 131.018
+                    },
+                    "uuid": "dc0efd54-a739-4dfc-bde2-b8e5ced7b73a"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 119.456,
+                "y": 131.018
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK58 on F.Silkscreen",
+                    "pos": {
+                        "x": 119.756,
+                        "y": 127.298
+                    },
+                    "uuid": "c0bdabb1-1a80-4f5b-9c7a-37cedc9da17f"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 119.756,
+                "y": 127.298
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK58 on F.Silkscreen",
+                    "pos": {
+                        "x": 122.336,
+                        "y": 127.298
+                    },
+                    "uuid": "980e6b97-eb49-43e1-9158-ab5b4e08772f"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 122.336,
+                "y": 127.298
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK58 on F.Silkscreen",
+                    "pos": {
+                        "x": 122.336,
+                        "y": 131.018
+                    },
+                    "uuid": "c55271e9-dce7-46cf-ac3f-1b73ef255f71"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 122.336,
+                "y": 131.018
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C162 on F.Silkscreen",
+                    "pos": {
+                        "x": 154.329164,
+                        "y": 138.075
+                    },
+                    "uuid": "4996fae3-882b-4ec3-b52e-203b5495c1ef"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 154.329164,
+                "y": 138.075
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C162 on F.Silkscreen",
+                    "pos": {
+                        "x": 154.329164,
+                        "y": 138.795
+                    },
+                    "uuid": "d425d968-69f5-46f6-9bb4-863385dcd3c0"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 154.329164,
+                "y": 138.795
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R6 on F.Silkscreen",
+                    "pos": {
+                        "x": 130.48,
+                        "y": 159.753641
+                    },
+                    "uuid": "3375b460-eb70-4af7-9e2e-f7c8e15f37b5"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 130.48,
+                "y": 159.753641
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R6 on F.Silkscreen",
+                    "pos": {
+                        "x": 131.24,
+                        "y": 159.753641
+                    },
+                    "uuid": "04c9e83c-8e9c-484d-bffc-80c2ed9b87ff"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 131.24,
+                "y": 159.753641
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C60 on F.Silkscreen",
+                    "pos": {
+                        "x": 95.377836,
+                        "y": 144.81
+                    },
+                    "uuid": "bede5593-d208-4c9f-9266-9aa1cafe7382"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 95.377836,
+                "y": 144.81
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C60 on F.Silkscreen",
+                    "pos": {
+                        "x": 95.377836,
+                        "y": 144.09
+                    },
+                    "uuid": "5e7d5e9b-2390-4d02-b3cc-b7c46d0dd935"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 95.377836,
+                "y": 144.09
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R25 on F.Silkscreen",
+                    "pos": {
+                        "x": 80.446359,
+                        "y": 173.22
+                    },
+                    "uuid": "87a2afe6-6161-49d3-8113-27b1a48a70ff"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 80.446359,
+                "y": 173.22
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R25 on F.Silkscreen",
+                    "pos": {
+                        "x": 80.446359,
+                        "y": 173.98
+                    },
+                    "uuid": "698a4253-4a7b-4ecd-81a1-b8172ec57df2"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 80.446359,
+                "y": 173.98
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C175 on F.Silkscreen",
+                    "pos": {
+                        "x": 151.85942,
+                        "y": 67.49
+                    },
+                    "uuid": "ff7cb379-db41-4b8f-9866-538900ed98e2"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 151.85942,
+                "y": 67.49
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C175 on F.Silkscreen",
+                    "pos": {
+                        "x": 151.85942,
+                        "y": 68.51
+                    },
+                    "uuid": "5b6a3c31-e3a7-4f86-a465-0cf79165b0e2"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 151.85942,
+                "y": 68.51
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R31 on F.Silkscreen",
+                    "pos": {
+                        "x": 95.353641,
+                        "y": 111.705
+                    },
+                    "uuid": "996a98a0-e840-4969-8802-ad4d64634ae0"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 95.353641,
+                "y": 111.705
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R31 on F.Silkscreen",
+                    "pos": {
+                        "x": 95.353641,
+                        "y": 110.945
+                    },
+                    "uuid": "b2945e1c-0720-4060-a133-e5fc4096e8ae"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 95.353641,
+                "y": 110.945
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C133 on F.Silkscreen",
+                    "pos": {
+                        "x": 107.130164,
+                        "y": 62.342
+                    },
+                    "uuid": "32cd0b9b-a2a5-48be-9be7-5ab27fe5899e"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 107.130164,
+                "y": 62.342
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C133 on F.Silkscreen",
+                    "pos": {
+                        "x": 107.130164,
+                        "y": 63.062
+                    },
+                    "uuid": "1e6cc5ed-ce82-4e00-b9ab-0083698e4cf9"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 107.130164,
+                "y": 63.062
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R15 on F.Silkscreen",
+                    "pos": {
+                        "x": 114.153641,
+                        "y": 164.38
+                    },
+                    "uuid": "fc1afe7e-f8b0-4892-a10d-de8d5ce4b69c"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 114.153641,
+                "y": 164.38
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R15 on F.Silkscreen",
+                    "pos": {
+                        "x": 114.153641,
+                        "y": 163.62
+                    },
+                    "uuid": "f30a51ee-d531-41be-900c-65b05de0736d"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 114.153641,
+                "y": 163.62
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C129 on F.Silkscreen",
+                    "pos": {
+                        "x": 86.446164,
+                        "y": 46.034
+                    },
+                    "uuid": "dcb36532-7d6b-4863-9272-099cc22548fd"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 86.446164,
+                "y": 46.034
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C129 on F.Silkscreen",
+                    "pos": {
+                        "x": 86.446164,
+                        "y": 46.754
+                    },
+                    "uuid": "51a8bd51-cb51-4e2e-9e0e-6d0885bb9051"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 86.446164,
+                "y": 46.754
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK14 on F.Silkscreen",
+                    "pos": {
+                        "x": 32.481,
+                        "y": 106.348
+                    },
+                    "uuid": "30f6cf75-9d8b-4c0e-b536-4f6ce10aae8d"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 32.481,
+                "y": 106.348
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK14 on F.Silkscreen",
+                    "pos": {
+                        "x": 32.781,
+                        "y": 102.628
+                    },
+                    "uuid": "235fa223-c797-4c49-b74f-7421512ec5f6"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 32.781,
+                "y": 102.628
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK14 on F.Silkscreen",
+                    "pos": {
+                        "x": 35.361,
+                        "y": 102.628
+                    },
+                    "uuid": "b76bcfc6-30fb-4d74-8615-9c234808ab0a"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 35.361,
+                "y": 102.628
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK14 on F.Silkscreen",
+                    "pos": {
+                        "x": 35.361,
+                        "y": 106.348
+                    },
+                    "uuid": "28495025-2379-463c-a69e-acefc5a3ea88"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 35.361,
+                "y": 106.348
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C19 on F.Silkscreen",
+                    "pos": {
+                        "x": 118.74058,
+                        "y": 153.01
+                    },
+                    "uuid": "69b20842-45df-41c3-be15-ca886a24ef8f"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 118.74058,
+                "y": 153.01
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C19 on F.Silkscreen",
+                    "pos": {
+                        "x": 118.74058,
+                        "y": 151.99
+                    },
+                    "uuid": "125f72c0-0067-4567-a6a8-6f6fc39612cf"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 118.74058,
+                "y": 151.99
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C23 on F.Silkscreen",
+                    "pos": {
+                        "x": 106.877836,
+                        "y": 161.31
+                    },
+                    "uuid": "d9ddf9aa-6975-4820-a7df-45cc379f9be8"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 106.877836,
+                "y": 161.31
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C23 on F.Silkscreen",
+                    "pos": {
+                        "x": 106.877836,
+                        "y": 160.59
+                    },
+                    "uuid": "fff94cb9-eedf-4715-b54b-20db6f88809d"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 106.877836,
+                "y": 160.59
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK29 on F.Silkscreen",
+                    "pos": {
+                        "x": 82.564,
+                        "y": 49.504
+                    },
+                    "uuid": "7c08cdfc-44e1-43f5-bf7d-f80db1af7532"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 82.564,
+                "y": 49.504
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK29 on F.Silkscreen",
+                    "pos": {
+                        "x": 82.864,
+                        "y": 45.784
+                    },
+                    "uuid": "e7d55220-6bd1-4f07-a9fc-ad61b03ca88a"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 82.864,
+                "y": 45.784
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK29 on F.Silkscreen",
+                    "pos": {
+                        "x": 85.444,
+                        "y": 45.784
+                    },
+                    "uuid": "134b31c5-e78d-4d12-a955-4ca89cec23b9"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 85.444,
+                "y": 45.784
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK29 on F.Silkscreen",
+                    "pos": {
+                        "x": 85.444,
+                        "y": 49.504
+                    },
+                    "uuid": "921a1b6c-b26c-4dd3-b08e-5cd79e5c3817"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 85.444,
+                "y": 49.504
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R19 on F.Silkscreen",
+                    "pos": {
+                        "x": 78.446359,
+                        "y": 157.92
+                    },
+                    "uuid": "26fd6831-ba42-4f85-8612-aaa2788c1835"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 78.446359,
+                "y": 157.92
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R19 on F.Silkscreen",
+                    "pos": {
+                        "x": 78.446359,
+                        "y": 158.68
+                    },
+                    "uuid": "7b7978d6-8928-409b-9ccd-0669c3aed3ce"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 78.446359,
+                "y": 158.68
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C143 on F.Silkscreen",
+                    "pos": {
+                        "x": 147.949164,
+                        "y": 48.748
+                    },
+                    "uuid": "b9c7e9fb-c601-42c7-8ddd-ec6d7d30753c"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 147.949164,
+                "y": 48.748
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C143 on F.Silkscreen",
+                    "pos": {
+                        "x": 147.949164,
+                        "y": 49.468
+                    },
+                    "uuid": "7e13c072-e4a8-4f50-8311-974848f3bd27"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 147.949164,
+                "y": 49.468
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U9 on F.Silkscreen",
+                    "pos": {
+                        "x": 98.44,
+                        "y": 173.21
+                    },
+                    "uuid": "b5113af8-631e-46e1-92fb-c3612f566df8"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 98.44,
+                "y": 173.21
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U9 on F.Silkscreen",
+                    "pos": {
+                        "x": 98.49,
+                        "y": 173.21
+                    },
+                    "uuid": "6b1fdeaa-ba06-485a-933c-5ee2bb45278b"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 98.49,
+                "y": 173.21
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U9 on F.Silkscreen",
+                    "pos": {
+                        "x": 101.56,
+                        "y": 173.21
+                    },
+                    "uuid": "567b1882-6328-46fe-a2cf-cbb0be9ef665"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 101.56,
+                "y": 173.21
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U9 on F.Silkscreen",
+                    "pos": {
+                        "x": 98.44,
+                        "y": 171.39
+                    },
+                    "uuid": "147532b8-299b-4622-a41a-48c4b8efe671"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 98.44,
+                "y": 171.39
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U9 on F.Silkscreen",
+                    "pos": {
+                        "x": 101.51,
+                        "y": 171.39
+                    },
+                    "uuid": "3621ad57-7fb5-45db-8c9e-2d52af64b167"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 101.51,
+                "y": 171.39
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U9 on F.Silkscreen",
+                    "pos": {
+                        "x": 101.56,
+                        "y": 171.39
+                    },
+                    "uuid": "56c66239-aa26-436b-bfe9-701adbdf3f1f"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 101.56,
+                "y": 171.39
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R29 on F.Silkscreen",
+                    "pos": {
+                        "x": 80.046359,
+                        "y": 151.12
+                    },
+                    "uuid": "f5bb620d-cea9-4f4e-a6a7-db441b4b94aa"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 80.046359,
+                "y": 151.12
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R29 on F.Silkscreen",
+                    "pos": {
+                        "x": 80.046359,
+                        "y": 151.88
+                    },
+                    "uuid": "9d2dc089-a80a-4532-8235-bd66a13f646d"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 80.046359,
+                "y": 151.88
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C22 on F.Silkscreen",
+                    "pos": {
+                        "x": 106.877836,
+                        "y": 160.21
+                    },
+                    "uuid": "44a115d4-f731-45e0-ac92-b0be8a92372c"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 106.877836,
+                "y": 160.21
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C22 on F.Silkscreen",
+                    "pos": {
+                        "x": 106.877836,
+                        "y": 159.49
+                    },
+                    "uuid": "b144645b-aca0-4b64-8094-f9ab33180cc6"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 106.877836,
+                "y": 159.49
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK16 on F.Silkscreen",
+                    "pos": {
+                        "x": 29.249,
+                        "y": 122.213
+                    },
+                    "uuid": "35e4943d-c313-4279-87f4-e77036098f73"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 29.249,
+                "y": 122.213
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK16 on F.Silkscreen",
+                    "pos": {
+                        "x": 29.549,
+                        "y": 118.493
+                    },
+                    "uuid": "16bd38d5-b5dc-4eb5-8596-8985ccd26134"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 29.549,
+                "y": 118.493
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK16 on F.Silkscreen",
+                    "pos": {
+                        "x": 32.129,
+                        "y": 118.493
+                    },
+                    "uuid": "a4e8b521-897d-46d3-8c46-12151c374642"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 32.129,
+                "y": 118.493
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK16 on F.Silkscreen",
+                    "pos": {
+                        "x": 32.129,
+                        "y": 122.213
+                    },
+                    "uuid": "bd982296-443f-4366-9510-8b875c8688d3"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 32.129,
+                "y": 122.213
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R4 on F.Silkscreen",
+                    "pos": {
+                        "x": 125.446359,
+                        "y": 161.62
+                    },
+                    "uuid": "f461fca0-bbd3-4c4a-9d91-efd33682a375"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 125.446359,
+                "y": 161.62
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R4 on F.Silkscreen",
+                    "pos": {
+                        "x": 125.446359,
+                        "y": 162.38
+                    },
+                    "uuid": "41987a62-6e13-4fec-8b24-cc365bf91fe0"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 125.446359,
+                "y": 162.38
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C35 on F.Silkscreen",
+                    "pos": {
+                        "x": 85.36,
+                        "y": 163.492164
+                    },
+                    "uuid": "0ddd2da8-bf51-4098-be22-bee9639a286c"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 85.36,
+                "y": 163.492164
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C35 on F.Silkscreen",
+                    "pos": {
+                        "x": 84.64,
+                        "y": 163.492164
+                    },
+                    "uuid": "57f9db70-582f-4a0e-8825-3298ca71e374"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 84.64,
+                "y": 163.492164
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK43 on F.Silkscreen",
+                    "pos": {
+                        "x": 144.067,
+                        "y": 52.218
+                    },
+                    "uuid": "89e7ea1e-d683-4920-abee-324c3df90510"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 144.067,
+                "y": 52.218
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK43 on F.Silkscreen",
+                    "pos": {
+                        "x": 144.367,
+                        "y": 48.498
+                    },
+                    "uuid": "973107a7-44ab-447f-b807-93ae09d0d8da"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 144.367,
+                "y": 48.498
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK43 on F.Silkscreen",
+                    "pos": {
+                        "x": 146.947,
+                        "y": 48.498
+                    },
+                    "uuid": "65dd9d44-959a-46af-bf22-6643b0dc0dcc"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 146.947,
+                "y": 48.498
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK43 on F.Silkscreen",
+                    "pos": {
+                        "x": 146.947,
+                        "y": 52.218
+                    },
+                    "uuid": "4e09e078-3398-4330-86ad-f29bd44249eb"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 146.947,
+                "y": 52.218
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK63 on F.Silkscreen",
+                    "pos": {
+                        "x": 136.261,
+                        "y": 146.569
+                    },
+                    "uuid": "36e19606-392d-4b29-afd0-62b4475d5847"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 136.261,
+                "y": 146.569
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK63 on F.Silkscreen",
+                    "pos": {
+                        "x": 136.561,
+                        "y": 142.849
+                    },
+                    "uuid": "eb958d98-3f75-4f85-9353-02b9268f5afd"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 136.561,
+                "y": 142.849
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK63 on F.Silkscreen",
+                    "pos": {
+                        "x": 139.141,
+                        "y": 142.849
+                    },
+                    "uuid": "329a775f-48c1-4d09-ad6b-f9977b39f410"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 139.141,
+                "y": 142.849
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK63 on F.Silkscreen",
+                    "pos": {
+                        "x": 139.141,
+                        "y": 146.569
+                    },
+                    "uuid": "36f377e4-45a7-4a38-95e2-d860b22ac93f"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 139.141,
+                "y": 146.569
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of D3 on F.Silkscreen",
+                    "pos": {
+                        "x": 113.115,
+                        "y": 180.465
+                    },
+                    "uuid": "eef06c50-58f3-4f74-b6fa-4ceec09f9c2f"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 113.115,
+                "y": 180.465
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of D3 on F.Silkscreen",
+                    "pos": {
+                        "x": 113.115,
+                        "y": 181.935
+                    },
+                    "uuid": "7455ea55-d91f-44c2-af2a-7793a34dec9e"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 113.115,
+                "y": 181.935
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of D3 on F.Silkscreen",
+                    "pos": {
+                        "x": 115.4,
+                        "y": 180.465
+                    },
+                    "uuid": "614a459c-08e4-41b3-b29a-a411f10acdc7"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 115.4,
+                "y": 180.465
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C158 on F.Silkscreen",
+                    "pos": {
+                        "x": 123.338164,
+                        "y": 127.548
+                    },
+                    "uuid": "047f901f-e8f2-4f8c-85f1-a8be3fa6fc06"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 123.338164,
+                "y": 127.548
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C158 on F.Silkscreen",
+                    "pos": {
+                        "x": 123.338164,
+                        "y": 128.268
+                    },
+                    "uuid": "040e04a5-5beb-4645-a27b-3b04c55087fd"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 123.338164,
+                "y": 128.268
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK27 on F.Silkscreen",
+                    "pos": {
+                        "x": 68.804,
+                        "y": 62.016
+                    },
+                    "uuid": "0915e1f6-35ea-4206-9b0f-c8a0fc06b93f"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 68.804,
+                "y": 62.016
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK27 on F.Silkscreen",
+                    "pos": {
+                        "x": 69.104,
+                        "y": 58.296
+                    },
+                    "uuid": "80debb8d-c51b-4f41-854a-3fd7b01236de"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 69.104,
+                "y": 58.296
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK27 on F.Silkscreen",
+                    "pos": {
+                        "x": 71.684,
+                        "y": 58.296
+                    },
+                    "uuid": "073956b7-348a-4fff-8119-8f6ddbd37425"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 71.684,
+                "y": 58.296
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK27 on F.Silkscreen",
+                    "pos": {
+                        "x": 71.684,
+                        "y": 62.016
+                    },
+                    "uuid": "9711d440-f368-48f6-95ac-66a8ac2e3ff2"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 71.684,
+                "y": 62.016
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C156 on F.Silkscreen",
+                    "pos": {
+                        "x": 170.363164,
+                        "y": 104.138
+                    },
+                    "uuid": "fa01234b-be2d-4841-89ff-25998ec2121f"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 170.363164,
+                "y": 104.138
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C156 on F.Silkscreen",
+                    "pos": {
+                        "x": 170.363164,
+                        "y": 104.858
+                    },
+                    "uuid": "467a6cb1-e84a-4053-95e4-29efab6f716e"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 170.363164,
+                "y": 104.858
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of FB2 on F.Silkscreen",
+                    "pos": {
+                        "x": 121.71,
+                        "y": 151.037221
+                    },
+                    "uuid": "3c53839c-b18f-49ca-8162-843280c72bf2"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 121.71,
+                "y": 151.037221
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of FB2 on F.Silkscreen",
+                    "pos": {
+                        "x": 120.69,
+                        "y": 151.037221
+                    },
+                    "uuid": "235bfa1f-f163-49b3-a8f4-e6eda22a9e87"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 120.69,
+                "y": 151.037221
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK37 on F.Silkscreen",
+                    "pos": {
+                        "x": 101.454,
+                        "y": 42.632
+                    },
+                    "uuid": "64d279aa-fb9b-4c57-a962-3dbd07c61170"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 101.454,
+                "y": 42.632
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK37 on F.Silkscreen",
+                    "pos": {
+                        "x": 101.754,
+                        "y": 38.912
+                    },
+                    "uuid": "96134dd3-6c13-4792-804c-2bc1707661f2"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 101.754,
+                "y": 38.912
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK37 on F.Silkscreen",
+                    "pos": {
+                        "x": 104.334,
+                        "y": 38.912
+                    },
+                    "uuid": "6a751790-1f19-4302-8db6-3cba2bfc7c7f"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 104.334,
+                "y": 38.912
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK37 on F.Silkscreen",
+                    "pos": {
+                        "x": 104.334,
+                        "y": 42.632
+                    },
+                    "uuid": "723a188b-9b31-4f99-af59-5ece5bd92a1b"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 104.334,
+                "y": 42.632
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of L1 on F.Silkscreen",
+                    "pos": {
+                        "x": 112.89,
+                        "y": 173.94
+                    },
+                    "uuid": "a38682b2-213e-4ca6-9443-f1c622e04912"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 112.89,
+                "y": 173.94
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of L1 on F.Silkscreen",
+                    "pos": {
+                        "x": 117.11,
+                        "y": 178.16
+                    },
+                    "uuid": "c02e244e-7aaf-42dc-8982-c3c96dc10be9"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 117.11,
+                "y": 178.16
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U8 on F.Silkscreen",
+                    "pos": {
+                        "x": 110.09,
+                        "y": 161.64
+                    },
+                    "uuid": "d33c0071-aa11-4077-bdfc-3687b83b6f20"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 110.09,
+                "y": 161.64
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U8 on F.Silkscreen",
+                    "pos": {
+                        "x": 110.09,
+                        "y": 161.69
+                    },
+                    "uuid": "79c1ba2a-95a4-40b7-95e8-4f7b1fe9fec7"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 110.09,
+                "y": 161.69
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U8 on F.Silkscreen",
+                    "pos": {
+                        "x": 110.09,
+                        "y": 164.76
+                    },
+                    "uuid": "d8ce6144-f3a9-429a-bc30-7b978b45e3c1"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 110.09,
+                "y": 164.76
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U8 on F.Silkscreen",
+                    "pos": {
+                        "x": 111.91,
+                        "y": 161.64
+                    },
+                    "uuid": "2d4a7602-2c6b-4266-9853-4ee6e5a7d498"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 111.91,
+                "y": 161.64
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U8 on F.Silkscreen",
+                    "pos": {
+                        "x": 111.91,
+                        "y": 164.71
+                    },
+                    "uuid": "bfddf2a0-26bd-45a7-8dee-9ece75602908"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 111.91,
+                "y": 164.71
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U8 on F.Silkscreen",
+                    "pos": {
+                        "x": 111.91,
+                        "y": 164.76
+                    },
+                    "uuid": "dfbf8425-d8c7-4ef4-b170-058a19e8f230"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 111.91,
+                "y": 164.76
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U13 on F.Silkscreen",
+                    "pos": {
+                        "x": 68.75,
+                        "y": 178.64
+                    },
+                    "uuid": "48ed17a6-cadd-4238-a622-9ae1daa17823"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 68.75,
+                "y": 178.64
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U13 on F.Silkscreen",
+                    "pos": {
+                        "x": 68.75,
+                        "y": 180.36
+                    },
+                    "uuid": "d2930066-eb70-4f60-a4ee-0bc342bb418b"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 68.75,
+                "y": 180.36
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R11 on F.Silkscreen",
+                    "pos": {
+                        "x": 117.753641,
+                        "y": 181.58
+                    },
+                    "uuid": "d794ba1c-3055-48bf-8e58-6afff3e61bd9"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 117.753641,
+                "y": 181.58
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R11 on F.Silkscreen",
+                    "pos": {
+                        "x": 117.753641,
+                        "y": 180.82
+                    },
+                    "uuid": "5f1e51f6-14e8-4919-a871-057966a26f67"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 117.753641,
+                "y": 180.82
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C111 on F.Silkscreen",
+                    "pos": {
+                        "x": 55.289164,
+                        "y": 97.467
+                    },
+                    "uuid": "dcae2535-0f25-4363-ab6b-52c06f535815"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 55.289164,
+                "y": 97.467
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C111 on F.Silkscreen",
+                    "pos": {
+                        "x": 55.289164,
+                        "y": 98.187
+                    },
+                    "uuid": "e7548f6d-cc23-4e15-ae76-f4277ddc473e"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 55.289164,
+                "y": 98.187
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C53 on F.Silkscreen",
+                    "pos": {
+                        "x": 97.342164,
+                        "y": 144.09
+                    },
+                    "uuid": "cf572ae1-89ae-4f67-929e-86435514836f"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 97.342164,
+                "y": 144.09
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C53 on F.Silkscreen",
+                    "pos": {
+                        "x": 97.342164,
+                        "y": 144.81
+                    },
+                    "uuid": "98833937-bbc0-4ddf-92a5-1cf5d2ec921d"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 97.342164,
+                "y": 144.81
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C112 on F.Silkscreen",
+                    "pos": {
+                        "x": 43.388164,
+                        "y": 89.479
+                    },
+                    "uuid": "d7a1a072-3f2b-4aae-9fba-09d3026def8f"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 43.388164,
+                "y": 89.479
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C112 on F.Silkscreen",
+                    "pos": {
+                        "x": 43.388164,
+                        "y": 90.199
+                    },
+                    "uuid": "2341cb5b-5972-4e01-838f-528aaa12dab5"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 43.388164,
+                "y": 90.199
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R28 on F.Silkscreen",
+                    "pos": {
+                        "x": 121.753641,
+                        "y": 181.58
+                    },
+                    "uuid": "7411143f-68e0-4c5b-8b24-85da249f918c"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 121.753641,
+                "y": 181.58
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R28 on F.Silkscreen",
+                    "pos": {
+                        "x": 121.753641,
+                        "y": 180.82
+                    },
+                    "uuid": "5511c391-e5f2-49a4-8fbe-82e6247ca2df"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 121.753641,
+                "y": 180.82
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK13 on F.Silkscreen",
+                    "pos": {
+                        "x": 44.638,
+                        "y": 112.761
+                    },
+                    "uuid": "c365789c-39b4-46f7-b882-1acc1ff9b79d"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 44.638,
+                "y": 112.761
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK13 on F.Silkscreen",
+                    "pos": {
+                        "x": 44.938,
+                        "y": 109.041
+                    },
+                    "uuid": "c8ef31c8-bc74-4806-844f-cffff65c2ef3"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 44.938,
+                "y": 109.041
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK13 on F.Silkscreen",
+                    "pos": {
+                        "x": 47.518,
+                        "y": 109.041
+                    },
+                    "uuid": "87e0bcec-3f3d-4084-baaa-e16aedcd5600"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 47.518,
+                "y": 109.041
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK13 on F.Silkscreen",
+                    "pos": {
+                        "x": 47.518,
+                        "y": 112.761
+                    },
+                    "uuid": "fb601f48-7064-4ba1-81af-353f85227462"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 47.518,
+                "y": 112.761
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C9 on F.Silkscreen",
+                    "pos": {
+                        "x": 108.21,
+                        "y": 170.55942
+                    },
+                    "uuid": "e4d8266d-37dd-4c7d-aae1-1b9ac9b4893d"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 108.21,
+                "y": 170.55942
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C9 on F.Silkscreen",
+                    "pos": {
+                        "x": 107.19,
+                        "y": 170.55942
+                    },
+                    "uuid": "278e5cb7-dd07-42b1-8d6b-73be7924fda6"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 107.19,
+                "y": 170.55942
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C155 on F.Silkscreen",
+                    "pos": {
+                        "x": 176.177164,
+                        "y": 88.674
+                    },
+                    "uuid": "5d3f45df-cc81-4689-91f0-4e8be468bf09"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 176.177164,
+                "y": 88.674
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C155 on F.Silkscreen",
+                    "pos": {
+                        "x": 176.177164,
+                        "y": 89.394
+                    },
+                    "uuid": "300fc893-9060-45b4-a896-311df35f12f0"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 176.177164,
+                "y": 89.394
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK40 on F.Silkscreen",
+                    "pos": {
+                        "x": 135.632,
+                        "y": 38.302
+                    },
+                    "uuid": "dad72219-a268-4f58-b3b0-716a0a6797d8"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 135.632,
+                "y": 38.302
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK40 on F.Silkscreen",
+                    "pos": {
+                        "x": 135.932,
+                        "y": 34.582
+                    },
+                    "uuid": "e5832966-d05c-4255-bcaa-f9c23b7dbd0c"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 135.932,
+                "y": 34.582
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK40 on F.Silkscreen",
+                    "pos": {
+                        "x": 138.512,
+                        "y": 34.582
+                    },
+                    "uuid": "b29458b5-7f5a-4cf3-9cc8-da16d5dc41cb"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 138.512,
+                "y": 34.582
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK40 on F.Silkscreen",
+                    "pos": {
+                        "x": 138.512,
+                        "y": 38.302
+                    },
+                    "uuid": "15487e1a-7cc6-4d56-8e92-475139e7c8c0"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 138.512,
+                "y": 38.302
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U10 on F.Silkscreen",
+                    "pos": {
+                        "x": 127.07,
+                        "y": 147.36
+                    },
+                    "uuid": "a04e3080-ef9a-4389-ac88-0fc4957543ef"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 127.07,
+                "y": 147.36
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U10 on F.Silkscreen",
+                    "pos": {
+                        "x": 127.12,
+                        "y": 147.36
+                    },
+                    "uuid": "46b09b5d-3d8a-42b1-88e9-8e3de7d7703d"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 127.12,
+                "y": 147.36
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U10 on F.Silkscreen",
+                    "pos": {
+                        "x": 130.19,
+                        "y": 147.36
+                    },
+                    "uuid": "a45b54c2-0de7-425d-872f-fc12d1999d8f"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 130.19,
+                "y": 147.36
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U10 on F.Silkscreen",
+                    "pos": {
+                        "x": 127.07,
+                        "y": 145.54
+                    },
+                    "uuid": "b61ad8be-cd56-4a4a-a11a-a8deafa5e1c6"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 127.07,
+                "y": 145.54
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U10 on F.Silkscreen",
+                    "pos": {
+                        "x": 130.14,
+                        "y": 145.54
+                    },
+                    "uuid": "3722ebc1-981f-4e66-abbe-b6e86d79c402"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 130.14,
+                "y": 145.54
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U10 on F.Silkscreen",
+                    "pos": {
+                        "x": 130.19,
+                        "y": 145.54
+                    },
+                    "uuid": "c9cfa191-b724-40b9-a294-29b296543a4a"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 130.19,
+                "y": 145.54
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R21 on F.Silkscreen",
+                    "pos": {
+                        "x": 92.153641,
+                        "y": 160.43
+                    },
+                    "uuid": "5c505938-9b8d-4e3d-a51d-59b0955bcf40"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 92.153641,
+                "y": 160.43
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of R21 on F.Silkscreen",
+                    "pos": {
+                        "x": 92.153641,
+                        "y": 159.67
+                    },
+                    "uuid": "5abaceb6-60de-4f52-9adc-7d86159a4b11"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 92.153641,
+                "y": 159.67
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK51 on F.Silkscreen",
+                    "pos": {
+                        "x": 142.307,
+                        "y": 93.498
+                    },
+                    "uuid": "5097d44f-86d4-49d4-adb3-5ade6fd9bcc3"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 142.307,
+                "y": 93.498
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK51 on F.Silkscreen",
+                    "pos": {
+                        "x": 142.607,
+                        "y": 89.778
+                    },
+                    "uuid": "1fd336f6-744a-416e-972a-f63f7acb3368"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 142.607,
+                "y": 89.778
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK51 on F.Silkscreen",
+                    "pos": {
+                        "x": 145.187,
+                        "y": 89.778
+                    },
+                    "uuid": "d230452e-d6e6-40fa-884b-d26a5223c528"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 145.187,
+                "y": 89.778
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK51 on F.Silkscreen",
+                    "pos": {
+                        "x": 145.187,
+                        "y": 93.498
+                    },
+                    "uuid": "e98cd005-e56d-4fbe-8012-f37a50a46ce6"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 145.187,
+                "y": 93.498
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U3 on F.Silkscreen",
+                    "pos": {
+                        "x": 111.41,
+                        "y": 172.46
+                    },
+                    "uuid": "60b6353b-8796-43ad-807c-da3cd8e57dbd"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 111.41,
+                "y": 172.46
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U3 on F.Silkscreen",
+                    "pos": {
+                        "x": 111.41,
+                        "y": 172.41
+                    },
+                    "uuid": "450bb682-7456-46d2-81a7-b24381560e76"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 111.41,
+                "y": 172.41
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U3 on F.Silkscreen",
+                    "pos": {
+                        "x": 111.41,
+                        "y": 169.34
+                    },
+                    "uuid": "7947de2a-d102-4326-8b41-f52b27a49351"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 111.41,
+                "y": 169.34
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U3 on F.Silkscreen",
+                    "pos": {
+                        "x": 109.59,
+                        "y": 172.46
+                    },
+                    "uuid": "68ac6eb5-b0c1-4fe3-ab4e-98a604f67ac1"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 109.59,
+                "y": 172.46
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U3 on F.Silkscreen",
+                    "pos": {
+                        "x": 109.59,
+                        "y": 171.29
+                    },
+                    "uuid": "493fbb3f-54fc-4850-8ada-22107ceffc08"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 109.59,
+                "y": 171.29
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U3 on F.Silkscreen",
+                    "pos": {
+                        "x": 109.59,
+                        "y": 169.39
+                    },
+                    "uuid": "fbfb2c15-6990-4e0c-b52c-33f813f8bbfd"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 109.59,
+                "y": 169.39
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of U3 on F.Silkscreen",
+                    "pos": {
+                        "x": 109.59,
+                        "y": 169.34
+                    },
+                    "uuid": "57aca15e-057f-410b-93d9-badf07a8e7e0"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 109.59,
+                "y": 169.34
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C171 on F.Silkscreen",
+                    "pos": {
+                        "x": 41.35942,
+                        "y": 105.99
+                    },
+                    "uuid": "c8167563-75fb-4c2d-8671-0296797cc362"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 41.35942,
+                "y": 105.99
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of C171 on F.Silkscreen",
+                    "pos": {
+                        "x": 41.35942,
+                        "y": 107.01
+                    },
+                    "uuid": "fa42d90d-40d4-4a31-bef1-fd2f6126d3cc"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 41.35942,
+                "y": 107.01
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK52 on F.Silkscreen",
+                    "pos": {
+                        "x": 155.948,
+                        "y": 98.904
+                    },
+                    "uuid": "d989022a-2b1d-4370-ade7-6502d1e67c9d"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 155.948,
+                "y": 98.904
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK52 on F.Silkscreen",
+                    "pos": {
+                        "x": 156.248,
+                        "y": 95.184
+                    },
+                    "uuid": "b0786f4b-ded8-406a-9a15-ae02e7be24ac"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 156.248,
+                "y": 95.184
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK52 on F.Silkscreen",
+                    "pos": {
+                        "x": 158.828,
+                        "y": 95.184
+                    },
+                    "uuid": "43ecd766-20de-4d9a-9258-e62461beabe6"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 158.828,
+                "y": 95.184
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK52 on F.Silkscreen",
+                    "pos": {
+                        "x": 158.828,
+                        "y": 98.904
+                    },
+                    "uuid": "a946496f-d82d-4c97-bd82-5cc20b2d8a16"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 158.828,
+                "y": 98.904
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK41 on F.Silkscreen",
+                    "pos": {
+                        "x": 118.088,
+                        "y": 77.843
+                    },
+                    "uuid": "7de34b17-5c2e-4b04-9b69-8326e6c4addc"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 118.088,
+                "y": 77.843
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK41 on F.Silkscreen",
+                    "pos": {
+                        "x": 118.388,
+                        "y": 74.123
+                    },
+                    "uuid": "9b49af95-27b1-4703-a072-1e90e41a04bd"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 118.388,
+                "y": 74.123
+            },
+            "severity": "warning",
+            "type": "line_width"
+        },
+        {
+            "description": "Line width out of range (board setup constraints silk line width min width 0.1500 mm; actual 0.1200 mm)",
+            "items": [
+                {
+                    "description": "Segment of MK41 on F.Silkscreen",
+                    "pos": {
+                        "x": 120.968,
+                        "y": 74.123
+                    },
+                    "uuid": "a690ffc6-2d82-48a1-8520-f2dcbf1427e7"
+                }
+            ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 120.968,
+                "y": 74.123
+            },
+            "severity": "warning",
+            "type": "line_width"
         },
         {
             "description": "Silkscreen clearance (board setup constraints silk clearance 0.1500 mm; actual 0.0392 mm)",
@@ -99,6 +4163,11 @@
                     "uuid": "e00c79bc-3b9d-4900-8be2-679e36aa5b8f"
                 }
             ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 98.13,
+                "y": 173.353641
+            },
             "severity": "warning",
             "type": "silk_overlap"
         },
@@ -122,6 +4191,11 @@
                     "uuid": "5575923e-bb1c-448e-9b40-e7e0112c3615"
                 }
             ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 92.67,
+                "y": 152.03
+            },
             "severity": "warning",
             "type": "silk_overlap"
         },
@@ -145,6 +4219,11 @@
                     "uuid": "f7f8f9f4-fcee-422c-ba2b-4a2038a8229f"
                 }
             ],
+            "layer": "F.Silkscreen",
+            "pos": {
+                "x": 99.892164,
+                "y": 109.56
+            },
             "severity": "warning",
             "type": "silk_overlap"
         }
